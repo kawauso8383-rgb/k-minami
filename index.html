@@ -32,32 +32,8 @@
     .card-header-flex { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid var(--primary-color); padding-bottom: 6px; margin-bottom: 12px; }
     .card-title { font-size: 1.05rem; font-weight: 700; color: #111827; }
     
-    /* 📷 シニア向け：押しやすく目立つカメラ読取ボタン */
-    .camera-btn { 
-      height: 40px; 
-      padding: 0 12px;
-      font-size: 0.9rem; 
-      font-weight: 700;
-      border-radius: 10px; 
-      border: 1.5px solid #2563eb; 
-      background-color: #eff6ff; 
-      color: #1d4ed8;
-      cursor: pointer; 
-      display: inline-flex; 
-      align-items: center; 
-      justify-content: center; 
-      gap: 5px;
-      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.15);
-      -webkit-tap-highlight-color: transparent;
-    }
-    .camera-btn span.icon {
-      font-size: 1.25rem;
-      line-height: 1;
-    }
-    .camera-btn:active { 
-      background-color: #2563eb; 
-      color: #ffffff;
-    }
+    .camera-btn { padding: 4px 10px; font-size: 0.8rem; font-weight: 700; border-radius: 8px; border: 1.5px solid #3b82f6; background-color: #eff6ff; color: #1d4ed8; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+    .camera-btn:active { background-color: #3b82f6; color: white; }
     
     .edit-toggle-btn { padding: 3px 8px; font-size: 0.75rem; font-weight: 700; border-radius: 6px; border: 1px solid #d1d5db; background-color: #f9fafb; color: var(--text-sub); cursor: pointer; }
     .edit-toggle-btn.active { background-color: #fef3c7; border-color: #f59e0b; color: #b45309; }
@@ -96,6 +72,14 @@
     .spinner { border: 4px solid rgba(255, 255, 255, 0.3); border-top: 4px solid #ffffff; border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin-bottom: 12px; }
     @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .hidden { display: none !important; }
+
+    /* 読み取った欄を光らせる・kL表示・お知らせ */
+    .flash { animation: flash 1.8s ease-out; }
+    @keyframes flash { 0% { background-color: #bbf7d0; border-color: #10b981; } 100% { background-color: #ffffff; } }
+    .klhint { display: block; font-size: 0.75rem; color: #10b981; font-weight: 700; min-height: 1em; }
+    #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111827; color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 700; font-size: 0.9rem; z-index: 1100; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 92%; text-align: center; }
+    #toast.show { opacity: 1; }
+    #toast.err { background: #dc2626; }
   </style>
 </head>
 <body>
@@ -132,10 +116,7 @@
       <div class="card">
         <div class="card-header-flex">
           <div class="card-title">朝の在庫 (L)</div>
-          <!-- 📷 大きめアイコン＋はっきり読める文字 -->
-          <button type="button" class="camera-btn" onclick="document.getElementById('camera-receipt-8h').click()">
-            <span class="icon">📸</span><span>カメラ読取</span>
-          </button>
+          <button type="button" class="camera-btn" onclick="document.getElementById('camera-receipt-8h').click()">📷 在庫レシート読取</button>
         </div>
 
         <div class="early-box">
@@ -151,72 +132,53 @@
             ※メーターの在庫値と入庫数量を両方入力してください。入庫分を自動で差し引いて報告します。
           </div>
 
-          <!-- 1. ハイオク -->
           <div class="form-group">
             <label>ハイオク</label>
             <div style="display:flex; gap:6px;">
               <input type="number" step="any" id="stock_hiok" class="nav-input">
-              <input type="number" step="any" id="early_lorry_h" class="nav-input early-field hidden" placeholder="入庫量" enterkeyhint="next">
+              <input type="number" step="any" id="early_lorry_h" class="nav-input early-field hidden" placeholder="入庫量" oninput="syncLorryValues()">
             </div>
           </div>
-
-          <!-- 2. ①レギュラー -->
           <div class="form-group">
-            <label>①レギュラー</label>
+            <label>レギュラー①</label>
             <div style="display:flex; gap:6px;">
-              <input type="number" step="any" id="stock_reg1" class="nav-input reg8-calc">
-              <input type="number" step="any" id="early_lorry_r1" class="nav-input early-field hidden" placeholder="入庫量" enterkeyhint="next">
+              <input type="number" step="any" id="stock_reg1" class="nav-input">
+              <input type="number" step="any" id="early_lorry_r1" class="nav-input early-field hidden" placeholder="入庫量" oninput="syncLorryValues()">
             </div>
           </div>
-
-          <!-- 3. ②レギュラー -->
           <div class="form-group">
-            <label>②レギュラー</label>
+            <label>レギュラー②</label>
             <div style="display:flex; gap:6px;">
-              <input type="number" step="any" id="stock_reg2" class="nav-input reg8-calc">
-              <input type="number" step="any" id="early_lorry_r2" class="nav-input early-field hidden" placeholder="入庫量" enterkeyhint="next">
+              <input type="number" step="any" id="stock_reg2" class="nav-input">
+              <input type="number" step="any" id="early_lorry_r2" class="nav-input early-field hidden" placeholder="入庫量" oninput="syncLorryValues()">
             </div>
           </div>
-
-          <!-- 4. ③レギュラー -->
           <div class="form-group">
-            <label>③レギュラー</label>
+            <label>レギュラー③</label>
             <div style="display:flex; gap:6px;">
-              <input type="number" step="any" id="stock_reg3" class="nav-input reg8-calc">
-              <input type="number" step="any" id="early_lorry_r3" class="nav-input early-field hidden" placeholder="入庫量" enterkeyhint="next">
+              <input type="number" step="any" id="stock_reg3" class="nav-input">
+              <input type="number" step="any" id="early_lorry_r3" class="nav-input early-field hidden" placeholder="入庫量" oninput="syncLorryValues()">
             </div>
           </div>
-
-          <!-- 5. ④レギュラー -->
           <div class="form-group">
-            <label>④レギュラー</label>
+            <label>レギュラー④</label>
             <div style="display:flex; gap:6px;">
-              <input type="number" step="any" id="stock_reg4" class="nav-input reg8-calc">
-              <input type="number" step="any" id="early_lorry_r4" class="nav-input early-field hidden" placeholder="入庫量" enterkeyhint="next">
+              <input type="number" step="any" id="stock_reg4" class="nav-input">
+              <input type="number" step="any" id="early_lorry_r4" class="nav-input early-field hidden" placeholder="入庫量" oninput="syncLorryValues()">
             </div>
           </div>
-
-          <!-- 6. レギュラー合計 (自動計算) -->
-          <div class="form-group">
-            <label style="color:#059669; font-weight:700;">レギュラー合計</label>
-            <input type="text" id="stock_reg_total" class="readonly" readonly value="0 L">
-          </div>
-
-          <!-- 7. 軽油 -->
           <div class="form-group">
             <label>軽油</label>
             <div style="display:flex; gap:6px;">
               <input type="number" step="any" id="stock_keiyu" class="nav-input">
-              <input type="number" step="any" id="early_lorry_d" class="nav-input early-field hidden" placeholder="入庫量" enterkeyhint="next">
+              <input type="number" step="any" id="early_lorry_d" class="nav-input early-field hidden" placeholder="入庫量" oninput="syncLorryValues()">
             </div>
           </div>
-
-          <!-- 8. 灯油 -->
           <div class="form-group">
             <label>灯油</label>
             <div style="display:flex; gap:6px;">
               <input type="number" step="any" id="stock_toyu" class="nav-input">
-              <input type="number" step="any" id="early_lorry_k" class="nav-input early-field hidden" placeholder="入庫量" enterkeyhint="next">
+              <input type="number" step="any" id="early_lorry_k" class="nav-input early-field hidden" placeholder="入庫量" oninput="syncLorryValues()">
             </div>
           </div>
         </div>
@@ -237,18 +199,45 @@
       <div class="card">
         <div class="card-header-flex">
           <div class="card-title">朝販売数量 (L)</div>
-          <!-- 📷 大きめアイコン＋はっきり読める文字 -->
-          <button type="button" class="camera-btn" onclick="document.getElementById('camera-morning-sales').click()">
-            <span class="icon">📸</span><span>カメラ読取</span>
-          </button>
+          <button type="button" class="camera-btn" onclick="document.getElementById('camera-morning-sales').click()">📷 朝販売読取</button>
         </div>
         <div class="form-group"><label>朝のハイオク</label><input type="number" step="any" id="m_sales_hiok" class="nav-input" enterkeyhint="next"></div>
         <div class="form-group"><label>朝のレギュラー</label><input type="number" step="any" id="m_sales_reg" class="nav-input" enterkeyhint="next"></div>
         <div class="form-group"><label>朝の軽油</label><input type="number" step="any" id="m_sales_keiyu" class="nav-input" enterkeyhint="next"></div>
         <div class="form-group"><label>朝の灯油</label><input type="number" step="any" id="m_sales_toyu" class="nav-input" enterkeyhint="next"></div>
+      </div>
 
-        <!-- 本日の入庫状況プルダウン -->
-        <div style="margin-top: 14px; border-top: 1px solid var(--border-color); padding-top: 10px;">
+      <div class="card">
+        <div class="card-title" style="border-bottom: 2.5px solid var(--primary-color); padding-bottom: 6px; margin-bottom: 12px;">本日入荷予定 (kL)</div>
+        <div class="form-group">
+          <label>ハイオク</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="any" id="today_lorry_h" class="nav-input" style="width:75px;" placeholder="数量">
+            <select id="today_lorry_h_status" style="width:75px; height:42px; border-radius:10px; border:1px solid #d1d5db; font-weight:600;"><option value="OK">OK</option><option value="遅延">遅延</option></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>レギュラー</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="any" id="today_lorry_r" class="nav-input" style="width:75px;" placeholder="数量">
+            <select id="today_lorry_r_status" style="width:75px; height:42px; border-radius:10px; border:1px solid #d1d5db; font-weight:600;"><option value="OK">OK</option><option value="遅延">遅延</option></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>軽油</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="any" id="today_lorry_d" class="nav-input" style="width:75px;" placeholder="数量">
+            <select id="today_lorry_d_status" style="width:75px; height:42px; border-radius:10px; border:1px solid #d1d5db; font-weight:600;"><option value="OK">OK</option><option value="遅延">遅延</option></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>灯油</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="any" id="today_lorry_k" class="nav-input" style="width:75px;" placeholder="数量">
+            <select id="today_lorry_k_status" style="width:75px; height:42px; border-radius:10px; border:1px solid #d1d5db; font-weight:600;"><option value="OK">OK</option><option value="遅延">遅延</option></select>
+          </div>
+        </div>
+        <div style="margin-top: 10px;">
           <label style="font-size: 0.85rem; font-weight: 600;">本日の入庫状況プルダウン</label>
           <select class="full-width-select nav-input" id="today_lorry_status" onchange="toggleLorryInput('today')">
             <option value="本日のローリー入庫問題ありません。">本日のローリー入庫問題ありません。</option>
@@ -267,10 +256,7 @@
       <div class="card">
         <div class="card-header-flex">
           <div class="card-title">本日の販売累計 (L)</div>
-          <!-- 📷 大きめアイコン＋はっきり読める文字 -->
-          <button type="button" class="camera-btn" onclick="document.getElementById('camera-sales-15h').click()">
-            <span class="icon">📸</span><span>カメラ読取</span>
-          </button>
+          <button type="button" class="camera-btn" onclick="document.getElementById('camera-sales-15h').click()">📷 集計表読取</button>
         </div>
         <div class="form-group"><label>ハイオク (L)</label><input type="number" step="any" id="cum_hiok" class="nav-input cum-calc" enterkeyhint="next"></div>
         <div class="form-group"><label>レギュラー (L)</label><input type="number" step="any" id="cum_reg" class="nav-input cum-calc" enterkeyhint="next"></div>
@@ -287,37 +273,14 @@
       <div class="card">
         <div class="card-header-flex">
           <div class="card-title">15時在庫 (L)</div>
-          <!-- 📷 大きめアイコン＋はっきり読める文字 -->
-          <button type="button" class="camera-btn" onclick="document.getElementById('camera-receipt-15h').click()">
-            <span class="icon">📸</span><span>カメラ読取</span>
-          </button>
+          <button type="button" class="camera-btn" onclick="document.getElementById('camera-receipt-15h').click()">📷 在庫レシート読取</button>
         </div>
-
-        <!-- 1. ハイオク -->
         <div class="form-group"><label>在庫ハイオク</label><input type="number" step="any" id="stock15_hiok" class="nav-input" enterkeyhint="next"></div>
-
-        <!-- 2. ①レギュラー -->
-        <div class="form-group"><label>在庫①レギュラー</label><input type="number" step="any" id="stock15_reg1" class="nav-input reg15-calc" enterkeyhint="next"></div>
-
-        <!-- 3. ②レギュラー -->
-        <div class="form-group"><label>在庫②レギュラー</label><input type="number" step="any" id="stock15_reg2" class="nav-input reg15-calc" enterkeyhint="next"></div>
-
-        <!-- 4. ③レギュラー -->
-        <div class="form-group"><label>在庫③レギュラー</label><input type="number" step="any" id="stock15_reg3" class="nav-input reg15-calc" enterkeyhint="next"></div>
-
-        <!-- 5. ④レギュラー -->
-        <div class="form-group"><label>在庫④レギュラー</label><input type="number" step="any" id="stock15_reg4" class="nav-input reg15-calc" enterkeyhint="next"></div>
-
-        <!-- 6. レギュラー合計 (自動計算) -->
-        <div class="form-group">
-          <label style="color:#059669; font-weight:700;">在庫レギュラー合計</label>
-          <input type="text" id="stock15_reg_total" class="readonly" readonly value="0 L">
-        </div>
-
-        <!-- 7. 軽油 -->
+        <div class="form-group"><label>在庫レギュラー①</label><input type="number" step="any" id="stock15_reg1" class="nav-input" enterkeyhint="next"></div>
+        <div class="form-group"><label>在庫レギュラー②</label><input type="number" step="any" id="stock15_reg2" class="nav-input" enterkeyhint="next"></div>
+        <div class="form-group"><label>在庫レギュラー③</label><input type="number" step="any" id="stock15_reg3" class="nav-input" enterkeyhint="next"></div>
+        <div class="form-group"><label>在庫レギュラー④</label><input type="number" step="any" id="stock15_reg4" class="nav-input" enterkeyhint="next"></div>
         <div class="form-group"><label>在庫軽油</label><input type="number" step="any" id="stock15_keiyu" class="nav-input" enterkeyhint="next"></div>
-
-        <!-- 8. 灯油 -->
         <div class="form-group"><label>在庫灯油</label><input type="number" step="any" id="stock15_toyu" class="nav-input" enterkeyhint="next"></div>
       </div>
 
@@ -391,39 +354,63 @@
     <div id="loadingText">スプレッドシートへ書き込み中...</div>
   </div>
 
+  <div id="toast"></div>
+
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyFiH5MHcUzcsXyqcG6wnb23PQ3R6S27pkCvru5VSnazxO-NMYu2Lekltrxt0dWPaUQ/exec";
+
+    // 💬 画面下に出るお知らせ（OKを押さなくても消える）
+    let toastTimer = null;
+    function toast(msg, isErr) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.toggle("err", !!isErr);
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), isErr ? 5000 : 2500);
+    }
+    // ✨ 読み取った欄を一瞬光らせる
+    function flashFields(ids) {
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove("flash");
+        void el.offsetWidth;
+        el.classList.add("flash");
+      });
+    }
+    // 🔢 L入力の欄の下に kL を小さく表示
+    const L_FIELDS = {
+      stock_hiok: "ハイオク", stock_reg1: "レギュラー①", stock_reg2: "レギュラー②", stock_reg3: "レギュラー③", stock_reg4: "レギュラー④", stock_keiyu: "軽油", stock_toyu: "灯油",
+      stock15_hiok: "在庫ハイオク", stock15_reg1: "在庫レギュラー①", stock15_reg2: "在庫レギュラー②", stock15_reg3: "在庫レギュラー③", stock15_reg4: "在庫レギュラー④", stock15_keiyu: "在庫軽油", stock15_toyu: "在庫灯油",
+      m_sales_hiok: "朝のハイオク", m_sales_reg: "朝のレギュラー", m_sales_keiyu: "朝の軽油", m_sales_toyu: "朝の灯油",
+      cum_hiok: "ハイオク販売", cum_reg: "レギュラー販売", cum_keiyu: "軽油販売", cum_toyu: "灯油販売"
+    };
+    function setupKlHints() {
+      Object.keys(L_FIELDS).forEach(id => {
+        const el = document.getElementById(id);
+        const label = el && el.closest(".form-group") && el.closest(".form-group").querySelector("label");
+        if (!label || document.getElementById("hint_" + id)) return;
+        const span = document.createElement("span");
+        span.className = "klhint";
+        span.id = "hint_" + id;
+        label.appendChild(span);
+        el.addEventListener("input", () => updateKlHint(id));
+      });
+    }
+    function updateKlHint(id) {
+      const el = document.getElementById(id), h = document.getElementById("hint_" + id);
+      if (!el || !h) return;
+      const val = parseFloat(el.value);
+      h.textContent = isNaN(val) || el.value === "" ? "" : "= " + (Math.round(val / 100) / 10).toFixed(1) + " kL";
+    }
+    function updateAllKlHints() { Object.keys(L_FIELDS).forEach(updateKlHint); }
 
     let currentTab = '8h';
     let baseThisYear = { gas: 0, keiyu: 0, toyu: 0, oil: 0, wash: 0 };
     let loadTimer = null;
     let isTyManual = false;
     let earlyLorryMode = null;
-
-    function calcReg8Total() {
-      const r1 = parseFloat(document.getElementById("stock_reg1").value) || 0;
-      const r2 = parseFloat(document.getElementById("stock_reg2").value) || 0;
-      const r3 = parseFloat(document.getElementById("stock_reg3").value) || 0;
-      const r4 = parseFloat(document.getElementById("stock_reg4").value) || 0;
-      const total = r1 + r2 + r3 + r4;
-      document.getElementById("stock_reg_total").value = total.toLocaleString() + " L";
-    }
-
-    function calcReg15Total() {
-      const r1 = parseFloat(document.getElementById("stock15_reg1").value) || 0;
-      const r2 = parseFloat(document.getElementById("stock15_reg2").value) || 0;
-      const r3 = parseFloat(document.getElementById("stock15_reg3").value) || 0;
-      const r4 = parseFloat(document.getElementById("stock15_reg4").value) || 0;
-      const total = r1 + r2 + r3 + r4;
-      document.getElementById("stock15_reg_total").value = total.toLocaleString() + " L";
-    }
-
-    document.querySelectorAll('.reg8-calc').forEach(el => {
-      el.addEventListener('input', calcReg8Total);
-    });
-    document.querySelectorAll('.reg15-calc').forEach(el => {
-      el.addEventListener('input', calcReg15Total);
-    });
 
     function setEarlyLorry(hasEarly) {
       earlyLorryMode = hasEarly;
@@ -448,130 +435,145 @@
           f.classList.add("hidden");
           f.value = "";
         });
+        ["h", "r", "d", "k"].forEach(type => {
+          document.getElementById(`today_lorry_${type}_status`).value = "OK";
+        });
       }
+      syncLorryValues();
       refreshNavInputs();
     }
 
-    function syncLorryValues() {}
+    function syncLorryValues() {
+      if (!earlyLorryMode) return;
 
-    // 📷 写真読み取り処理
-    async function onImageSelected(event, mode) {
+      const syncSingle = (earlyId, todayId) => {
+        const val = parseFloat(document.getElementById(earlyId).value) || 0;
+        const todayInput = document.getElementById(todayId);
+        if (val > 0) {
+          todayInput.value = (val / 1000).toFixed(1);
+        }
+      };
+
+      syncSingle("early_lorry_h", "today_lorry_h");
+      syncSingle("early_lorry_d", "today_lorry_d");
+      syncSingle("early_lorry_k", "today_lorry_k");
+
+      const r1 = parseFloat(document.getElementById("early_lorry_r1").value) || 0;
+      const r2 = parseFloat(document.getElementById("early_lorry_r2").value) || 0;
+      const r3 = parseFloat(document.getElementById("early_lorry_r3").value) || 0;
+      const r4 = parseFloat(document.getElementById("early_lorry_r4").value) || 0;
+      const totalR = (r1 + r2 + r3 + r4) / 1000;
+
+      const todayRInput = document.getElementById("today_lorry_r");
+      if (totalR > 0) {
+        todayRInput.value = (Math.round(totalR * 10) / 10).toFixed(1);
+      }
+    }
+
+    // 📷 写真撮影・選択時のGemini OCR処理
+    function onImageSelected(event, mode) {
       const file = event.target.files[0];
       if (!file) return;
 
       const overlay = document.getElementById("loadingOverlay");
       const loadingText = document.getElementById("loadingText");
       overlay.style.display = "flex";
-      loadingText.textContent = "画像を準備中...";
+      const ocrStart = Date.now();
+      loadingText.textContent = "AIが画像を読み取っています… 0秒";
+      const ocrTick = setInterval(() => {
+        loadingText.textContent = "AIが画像を読み取っています… " + Math.floor((Date.now() - ocrStart) / 1000) + "秒";
+      }, 500);
+      const ocrDone = () => { clearInterval(ocrTick); overlay.style.display = "none"; event.target.value = ""; };
 
-      try {
-        const base64Data = await resizeImageToBase64(file, 1000, 0.7);
-        
-        loadingText.textContent = "AIが数字を読み取っています...";
-
-        let ocrType = "receipt";
-        if (mode === "sales-15h") {
-          ocrType = "sales_table";
-        } else if (mode === "morning-sales") {
-          ocrType = "morning_sales";
-        }
-
-        const res = await fetch(GAS_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "ocr", base64Image: base64Data, ocrType: ocrType })
-        });
-
-        const jsonText = await res.text();
-        let dataRes;
-        try {
-          dataRes = JSON.parse(jsonText);
-        } catch(e) {
-          throw new Error("GASの応答がJSONではありません:\n" + jsonText.substring(0, 150));
-        }
-
-        overlay.style.display = "none";
-        event.target.value = "";
-
-        if (dataRes.status === "success" && dataRes.data) {
-          const d = dataRes.data;
-          if (mode === "receipt-8h") {
-            if (d.hiok !== undefined) document.getElementById("stock_hiok").value = d.hiok;
-            if (d.reg1 !== undefined) document.getElementById("stock_reg1").value = d.reg1;
-            if (d.reg2 !== undefined) document.getElementById("stock_reg2").value = d.reg2;
-            if (d.reg3 !== undefined) document.getElementById("stock_reg3").value = d.reg3;
-            if (d.reg4 !== undefined) document.getElementById("stock_reg4").value = d.reg4;
-            if (d.keiyu !== undefined) document.getElementById("stock_keiyu").value = d.keiyu;
-            if (d.toyu !== undefined) document.getElementById("stock_toyu").value = d.toyu;
-            calcReg8Total();
-            if (earlyLorryMode === null) setEarlyLorry(false);
-          } else if (mode === "morning-sales") {
-            if (d.m_sales_hiok !== undefined) document.getElementById("m_sales_hiok").value = d.m_sales_hiok;
-            if (d.m_sales_reg !== undefined) document.getElementById("m_sales_reg").value = d.m_sales_reg;
-            if (d.m_sales_keiyu !== undefined) document.getElementById("m_sales_keiyu").value = d.m_sales_keiyu;
-            if (d.m_sales_toyu !== undefined) document.getElementById("m_sales_toyu").value = d.m_sales_toyu;
-          } else if (mode === "receipt-15h") {
-            if (d.hiok !== undefined) document.getElementById("stock15_hiok").value = d.hiok;
-            if (d.reg1 !== undefined) document.getElementById("stock15_reg1").value = d.reg1;
-            if (d.reg2 !== undefined) document.getElementById("stock15_reg2").value = d.reg2;
-            if (d.reg3 !== undefined) document.getElementById("stock15_reg3").value = d.reg3;
-            if (d.reg4 !== undefined) document.getElementById("stock15_reg4").value = d.reg4;
-            if (d.keiyu !== undefined) document.getElementById("stock15_keiyu").value = d.keiyu;
-            if (d.toyu !== undefined) document.getElementById("stock15_toyu").value = d.toyu;
-            calcReg15Total();
-          } else if (mode === "sales-15h") {
-            if (d.cum_hiok !== undefined) document.getElementById("cum_hiok").value = d.cum_hiok;
-            if (d.cum_reg !== undefined) document.getElementById("cum_reg").value = d.cum_reg;
-            if (d.cum_keiyu !== undefined) document.getElementById("cum_keiyu").value = d.cum_keiyu;
-            if (d.cum_toyu !== undefined) document.getElementById("cum_toyu").value = d.cum_toyu;
-            calcTotal();
-          }
-          alert("✅ 読み取りが完了しました！内容を確認してください。");
-        } else {
-          alert("⚠️ 読み取り結果が取得できませんでした。\n" + JSON.stringify(dataRes));
-        }
-      } catch (err) {
-        overlay.style.display = "none";
-        event.target.value = "";
-        alert("⚠️ 写真処理エラー詳細:\n" + err.message);
-      }
-    }
-
-    function resizeImageToBase64(file, maxDimension, quality) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("写真ファイルの読み込みに失敗しました"));
-        reader.onload = function(e) {
-          const img = new Image();
-          img.onerror = () => reject(new Error("写真画像の展開に失敗しました"));
-          img.onload = function() {
-            let width = img.width;
-            let height = img.height;
-
-            if (width > maxDimension || height > maxDimension) {
-              if (width > height) {
-                height = Math.round((height * maxDimension) / width);
-                width = maxDimension;
-              } else {
-                width = Math.round((width * maxDimension) / height);
-                height = maxDimension;
-              }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement("canvas");
+          let width = img.width;
+          let height = img.height;
+          const maxDim = 1200;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
             }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          const base64Data = canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
 
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, width, height);
+          let ocrType = "receipt";
+          if (mode === "sales-15h") {
+            ocrType = "sales_table";
+          } else if (mode === "morning-sales") {
+            ocrType = "morning_sales";
+          }
 
-            const dataUrl = canvas.toDataURL("image/jpeg", quality);
-            const base64 = dataUrl.split(",")[1];
-            resolve(base64);
-          };
-          img.src = e.target.result;
+          fetch(GAS_URL, {
+            method: "POST",
+            body: JSON.stringify({ action: "ocr", base64Image: base64Data, ocrType: ocrType })
+          })
+          .then(res => res.json())
+          .then(res => {
+            ocrDone();
+
+            if (res.status === "success" && res.data) {
+              const d = res.data;
+              const filled = [];
+              const setVal = (id, val) => { if (val !== undefined && val !== null && val !== "") { document.getElementById(id).value = val; filled.push(id); } };
+              if (mode === "receipt-8h") {
+                setVal("stock_hiok", d.hiok);
+                setVal("stock_reg1", d.reg1);
+                setVal("stock_reg2", d.reg2);
+                setVal("stock_reg3", d.reg3);
+                setVal("stock_reg4", d.reg4);
+                setVal("stock_keiyu", d.keiyu);
+                setVal("stock_toyu", d.toyu);
+                if (earlyLorryMode === null) setEarlyLorry(false);
+              } else if (mode === "morning-sales") {
+                setVal("m_sales_hiok", d.m_sales_hiok);
+                setVal("m_sales_reg", d.m_sales_reg);
+                setVal("m_sales_keiyu", d.m_sales_keiyu);
+                setVal("m_sales_toyu", d.m_sales_toyu);
+              } else if (mode === "receipt-15h") {
+                setVal("stock15_hiok", d.hiok);
+                setVal("stock15_reg1", d.reg1);
+                setVal("stock15_reg2", d.reg2);
+                setVal("stock15_reg3", d.reg3);
+                setVal("stock15_reg4", d.reg4);
+                setVal("stock15_keiyu", d.keiyu);
+                setVal("stock15_toyu", d.toyu);
+              } else if (mode === "sales-15h") {
+                // 油種4種のみ自動入力（オイル・洗車は手入力のためそのまま保持）
+                setVal("cum_hiok", d.cum_hiok);
+                setVal("cum_reg", d.cum_reg);
+                setVal("cum_keiyu", d.cum_keiyu);
+                setVal("cum_toyu", d.cum_toyu);
+                calcTotal();
+              }
+              updateAllKlHints();
+              flashFields(filled);
+              const sec = Math.round((Date.now() - ocrStart) / 1000);
+              if (filled.length) toast("✅ " + filled.length + "か所を読み取りました（" + sec + "秒）。光った欄を確認してください");
+              else toast("数字が見つかりませんでした。撮り直すか、手で入力してください", true);
+            } else {
+              toast("画像の読み取りに失敗しました。手で入力してください", true);
+            }
+          })
+          .catch(err => {
+            ocrDone();
+            toast("通信エラー：電波を確認して、もう一度撮ってください", true);
+          });
         };
-        reader.readAsDataURL(file);
-      });
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
     }
 
     function toggleEditMode(type) {
@@ -692,51 +694,9 @@
         .filter(el => el.offsetWidth > 0 && el.offsetHeight > 0);
     }
 
-    // ★エンター縦移動制御
     document.getElementById("reportForm").addEventListener("keydown", function(e) {
       if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
         e.preventDefault();
-
-        const earlyOrder = [
-          "early_lorry_h",
-          "early_lorry_r1",
-          "early_lorry_r2",
-          "early_lorry_r3",
-          "early_lorry_r4",
-          "early_lorry_d",
-          "early_lorry_k"
-        ];
-        const earlyIdx = earlyOrder.indexOf(e.target.id);
-        if (earlyIdx > -1) {
-          if (earlyIdx < earlyOrder.length - 1) {
-            const nextEl = document.getElementById(earlyOrder[earlyIdx + 1]);
-            if (nextEl) { nextEl.focus(); return; }
-          } else {
-            const nextEl = document.getElementById("m_sales_hiok");
-            if (nextEl) { nextEl.focus(); return; }
-          }
-        }
-
-        const stockOrder = [
-          "stock_hiok",
-          "stock_reg1",
-          "stock_reg2",
-          "stock_reg3",
-          "stock_reg4",
-          "stock_keiyu",
-          "stock_toyu"
-        ];
-        const stockIdx = stockOrder.indexOf(e.target.id);
-        if (stockIdx > -1) {
-          if (stockIdx < stockOrder.length - 1) {
-            const nextEl = document.getElementById(stockOrder[stockIdx + 1]);
-            if (nextEl) { nextEl.focus(); return; }
-          } else {
-            const nextEl = document.getElementById("m_sales_hiok");
-            if (nextEl) { nextEl.focus(); return; }
-          }
-        }
-
         refreshNavInputs();
         const idx = activeInputs.indexOf(e.target);
         if (idx > -1 && idx < activeInputs.length - 1) {
@@ -748,6 +708,7 @@
     });
 
     window.addEventListener("DOMContentLoaded", function() {
+      setupKlHints();
       refreshNavInputs();
       loadLatestData();
     });
@@ -771,6 +732,11 @@
       return (Math.round(val / 100) / 10).toFixed(1);
     }
 
+    const fmt = (id) => {
+      const val = parseFloat(v(id));
+      return isNaN(val) ? "0.0" : (Math.round(val * 10) / 10).toString();
+    };
+
     document.getElementById("reportForm").addEventListener("submit", function(e) {
       e.preventDefault();
 
@@ -778,6 +744,22 @@
         alert("⚠️ 早朝ローリー入庫の「あり」「なし」を選択してください。");
         return;
       }
+
+      // ✅ 送信前の簡単なチェック（打ち間違い防止）
+      const TANK_MAX_L = 11300;
+      const checkIds = currentTab === '8h'
+        ? ["stock_hiok", "stock_reg1", "stock_reg2", "stock_reg3", "stock_reg4", "stock_keiyu", "stock_toyu"]
+        : ["stock15_hiok", "stock15_reg1", "stock15_reg2", "stock15_reg3", "stock15_reg4", "stock15_keiyu", "stock15_toyu"];
+      const warns = [];
+      checkIds.forEach(id => {
+        const raw = document.getElementById(id).value;
+        const val = parseFloat(raw);
+        if (raw === "") warns.push(L_FIELDS[id] + " が空です");
+        else if (val > TANK_MAX_L) warns.push(L_FIELDS[id] + " がタンク容量（11,300L）を超えています");
+        else if (val > 0 && val < 100) warns.push(L_FIELDS[id] + " がkLで入っているかも（Lで入力）");
+      });
+      if (currentTab !== '8h' && document.getElementById("cum_reg").value === "") warns.push("レギュラーの販売累計が空です");
+      if (warns.length && !confirm("確認してください：\n・" + warns.join("\n・") + "\n\nこのまま送信しますか？")) return;
 
       const overlay = document.getElementById("loadingOverlay");
       const loadingText = document.getElementById("loadingText");
@@ -822,6 +804,13 @@
       const finalTotalReg8L = finalStockReg1L + finalStockReg2L + finalStockReg3L + finalStockReg4L;
       const finalStockKeiyuL = Math.max(0, (parseFloat(v('stock_keiyu')) || 0) - earlyD);
       const finalStockToyuL = Math.max(0, (parseFloat(v('stock_toyu')) || 0) - earlyK);
+
+      let todayLorryDetailParts = [];
+      if (v('today_lorry_h') !== '0') todayLorryDetailParts.push(`ハイオク・：${fmt('today_lorry_h')}k(${document.getElementById('today_lorry_h_status').value})`);
+      if (v('today_lorry_r') !== '0') todayLorryDetailParts.push(`レギュラー：${fmt('today_lorry_r')}k(${document.getElementById('today_lorry_r_status').value})`);
+      if (v('today_lorry_d') !== '0') todayLorryDetailParts.push(`軽油・・・：${fmt('today_lorry_d')}k(${document.getElementById('today_lorry_d_status').value})`);
+      if (v('today_lorry_k') !== '0') todayLorryDetailParts.push(`灯油・・・：${fmt('today_lorry_k')}k(${document.getElementById('today_lorry_k_status').value})`);
+      const todayLorryDetailText = todayLorryDetailParts.length > 0 ? todayLorryDetailParts.join("\n") : "";
 
       const totalReg15L = (parseFloat(v('stock15_reg1')) || 0) + (parseFloat(v('stock15_reg2')) || 0) + (parseFloat(v('stock15_reg3')) || 0) + (parseFloat(v('stock15_reg4')) || 0);
       const totalGasL = (parseFloat(v('cum_hiok')) || 0) + (parseFloat(v('cum_reg')) || 0);
@@ -892,6 +881,7 @@
 
       let lineText = "";
       if (currentTab === '8h') {
+        const todayLorryBlock = todayLorryDetailText !== "" ? `\n本日入荷予定：\n${todayLorryDetailText}\n` : "\n";
         lineText = 
 `${storeName}
 
@@ -909,8 +899,7 @@
 朝のレギュラー：${toKlFormatted(v('m_sales_reg'))}
 朝の軽油・・・：${toKlFormatted(v('m_sales_keiyu'))}
 朝の灯油・・・：${toKlFormatted(v('m_sales_toyu'))}
-
-${todayLorryVal}`;
+${todayLorryBlock}${todayLorryVal}`;
 
       } else if (currentTab === '15h') {
         lineText = `${storeName}\n\n${salesText}\n\n${stockText}\n\n明日のローリー\n${lorryText}\n\n${tomLorryVal}${memoPart}`;
@@ -949,12 +938,11 @@ ${todayLorryVal}`;
         submitBtn.disabled = false;
 
         document.getElementById("reportForm").reset();
+        updateAllKlHints();
         document.getElementById("today_lorry_manual_box").classList.add("hidden");
         document.getElementById("tom_lorry_manual_box").classList.add("hidden");
         setEarlyLorry(false);
         calcTotal();
-        calcReg8Total();
-        calcReg15Total();
 
         loadLatestData();
         window.location.href = "line://msg/text/" + encodeURIComponent(lineText);
