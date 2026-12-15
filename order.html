@@ -493,8 +493,10 @@ window.onOrderData=res=>{
   $('sync').textContent=msg.join('。');
   save();renderTanks();renderSettings();all();
 };
-function loadSheet(){
+async function loadSheet(){
   $('sync').textContent='シートから読み込み中…';
+  // まずログイン情報を付けずに読む（複数アカウントでも開けるように）
+  try{const r=await fetch(GAS_URL+'?action=order&callback=onOrderData&_t='+Date.now(),{credentials:'omit'});if(r.ok){const t=await r.text();const m=t.match(/^onOrderData\(([\s\S]*)\)\s*$/);if(m){onOrderData(JSON.parse(m[1]));return}}}catch(e){}
   const old=document.getElementById('jsonp');if(old)old.remove();
   const sc=document.createElement('script');sc.id='jsonp';
   sc.src=GAS_URL+'?action=order&callback=onOrderData&_t='+Date.now();

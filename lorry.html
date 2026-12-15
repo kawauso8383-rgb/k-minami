@@ -127,7 +127,7 @@ table.ot{width:100%;border-collapse:collapse;text-align:center;font-variant-nume
 <script>
 {
 // ★ Apps Script を「ウェブアプリ」としてデプロイしたURLをここに貼る
-const GAS_URL = "https://script.google.com/a/macros/ksd-cars.jp/s/AKfycbz30P1WPVa9nNStETfhQONH-NZv_2EFBeRXFA-SBR6JrWj1Dw9lIhuC0WgOIEh5NdBV2Q/exec";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbz1JqwrvXylNkA2GW6pVOrH16QYckITZkxf84e40kzJaUq9AdyvWQkZzJ0zFr1Q_pNlBA/exec";
 
 const STORES = ["京都南SS", "小倉SS", "高槻SS", "寝屋川SS", "茨木SS", "古賀SS", "高木SS"];
 const P = [{k:'hi',n:'ハイオク',c:'var(--hi)',t:'#7a5b00',ln:'ハイオク・'},{k:'reg',n:'レギュラー',c:'var(--reg)',t:'#fff',ln:'レギュラー'},{k:'dsl',n:'軽油',c:'var(--dsl)',t:'#1f4d12',ln:'軽油・・・'},{k:'ker',n:'灯油',c:'var(--ker)',t:'#fff',ln:'灯油・・・'}];
@@ -149,9 +149,19 @@ let loadedKeys = [];   // 入力画面で読み込んだ自店舗の行（日付
 function toast(msg, err){ const t=$('toast'); t.textContent=msg; t.classList.toggle('err',!!err); t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'), err?5000:2500); }
 function overlay(on, text){ $('overlay').style.display = on ? 'flex' : 'none'; if(text) $('ovText').textContent = text; }
 
-// JSONP でApps Scriptを呼ぶ
+// Apps Scriptを呼ぶ。Googleアカウントのログイン情報を付けずに呼ぶので、
+// 複数アカウントでログインしているスマホでも「ファイルを開けません」にならない
 let seq = 0;
-function gas(params){
+async function gas(params){
+  if (!/^https:\/\/script\.google\.com\//.test(GAS_URL)) throw 'GAS_URLがまだ設定されていません';
+  const q = Object.entries(params).map(([k,v]) => k + '=' + encodeURIComponent(v)).join('&');
+  try {
+    const r = await fetch(GAS_URL + '?' + q + '&_t=' + Date.now(), { credentials: 'omit', redirect: 'follow' });
+    if (r.ok) return await r.json();
+  } catch (e) { /* 下のJSONPでもう一度試す */ }
+  return gasJsonp(params);
+}
+function gasJsonp(params){
   return new Promise((resolve, reject) => {
     if (!/^https:\/\/script\.google\.com\//.test(GAS_URL)) { reject('GAS_URLがまだ設定されていません'); return; }
     const cb = '__cb' + (++seq) + Date.now();
