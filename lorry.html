@@ -35,7 +35,8 @@ select.store{width:100%;min-height:48px;border:1.5px solid var(--acc);border-rad
 .row .sum{text-align:center;font-weight:700;color:var(--red);font-size:16px}
 .row .sum.bad{background:#fee2e2;border-radius:6px}
 .slotbtn{min-height:44px;padding:0;font-size:14px;border-radius:8px}
-.slotbtn.am{background:#dbeafe;color:#1d4ed8}.slotbtn.pm{background:#fee2e2;color:#b91c1c}
+.slotbtn{text-align:center;text-align-last:center;border:0;font-weight:700;width:100%;-webkit-appearance:none;appearance:none}
+.c-asa{background:#ede9fe;color:#6d28d9}.c-am{background:#dbeafe;color:#1d4ed8}.c-pm{background:#fee2e2;color:#b91c1c}.c-last{background:#e5e7eb;color:#374151}
 .addrow{width:100%;margin-top:10px;background:#fff;color:var(--acc);border:1.5px dashed var(--acc)}
 .totline{margin-top:10px;font-size:14px;font-weight:700;display:flex;flex-wrap:wrap;gap:4px 12px}
 textarea{width:100%;min-height:64px;border:1px solid #d1d5db;border-radius:10px;padding:8px 10px;resize:none}
@@ -60,7 +61,7 @@ table.ot{width:100%;border-collapse:collapse;text-align:center;font-variant-nume
 .ot td.q{color:var(--red)}
 .ot tr.sum td{background:#f9fafb;color:var(--ink)}
 .sl{display:inline-block;border-radius:6px;padding:0 8px;font-size:13px}
-.sl.am{background:#dbeafe;color:#1d4ed8}.sl.pm{background:#fee2e2;color:#b91c1c}
+
 .empty{color:#9ca3af;font-size:14px;padding:6px 0}
 .memo{margin-top:8px;font-size:13px;background:#fffbeb;border-radius:8px;padding:6px 10px;white-space:pre-wrap}
 .copy{width:100%;background:#fff;color:var(--ink);border:1px solid #d1d5db;margin-top:4px}
@@ -100,7 +101,7 @@ table.ot{width:100%;border-collapse:collapse;text-align:center;font-variant-nume
     <div id="rows"></div>
     <button class="addrow" id="addrow">＋ 行を追加</button>
     <div class="totline" id="totline"></div>
-    <p class="mut" style="margin-top:8px">行を消すときは、その行の数字を全部空にして送信してください。時間帯はタップでAM／PMが切り替わります。</p>
+    <p class="mut" style="margin-top:8px">行を消すときは、その行の数字を全部空にして送信してください。時間帯はタップで朝一・AM・PM・ラストから選べます。日付や時間帯を変えると、自動で順番に並び替わります。</p>
   </div>
   <div class="card">
     <div class="ct">メモ（あれば）</div>
@@ -150,6 +151,11 @@ const ds = d => `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`;
 const addDays = n => { const d = new Date(today); d.setDate(d.getDate()+n); return d; };
 const parse = s => { const [y,m,d] = s.split('/').map(Number); return new Date(y, m-1, d); };
 const label = s => { const d = parse(s); return `${d.getDate()}(${WD[d.getDay()]})`; };
+// 時間帯の並び順と色
+const SLOTS = ['朝一','AM','PM','ラスト'];
+const SLOT_CLS = {'朝一':'c-asa','AM':'c-am','PM':'c-pm','ラスト':'c-last'};
+const slotIdx = s => { const i = SLOTS.indexOf(String(s).split('#')[0]); return i < 0 ? 9 : i; };
+const byTime = (a,b) => a.date.localeCompare(b.date) || slotIdx(a.slot) - slotIdx(b.slot) || String(a.slot).localeCompare(String(b.slot));
 // 同じ日・同じ時間帯に2台目以降があるときは「PM#2」のように保存する
 const baseSlot = s => String(s).split('#')[0];
 const slotNo = s => +(String(s).split('#')[1] || 1);
@@ -205,12 +211,12 @@ function rowHtml(r){
     <select class="date" aria-label="日付">${dateOptions(r.date)}</select>
     ${P.map(p => `<input inputmode="numeric" data-p="${p.k}" value="${r[p.k]?kn(r[p.k]):''}" aria-label="${p.n}">`).join('')}
     <span class="sum">0</span>
-    <button type="button" class="slotbtn ${r.slot==='AM'?'am':'pm'}" aria-label="時間帯">${r.slot}</button>
+    <select class="slotbtn ${SLOT_CLS[r.slot]||'c-pm'}" aria-label="時間帯">${SLOTS.map(x=>`<option${x===r.slot?' selected':''}>${x}</option>`).join('')}</select>
   </div>`;
 }
 function readRows(){
   return [...$('rows').querySelectorAll('.row')].map(el => {
-    const r = { date: el.querySelector('.date').value, slot: el.querySelector('.slotbtn').textContent, orig: el.dataset.orig };
+    const r = { date: el.querySelector('.date').value, slot: el.querySelector('.slotbtn').value, orig: el.dataset.orig };
     P.forEach(p => r[p.k] = parseFloat(el.querySelector(`[data-p="${p.k}"]`).value) || 0);
     return r;
   });
@@ -227,7 +233,7 @@ function updateSums(){
   $('totline').innerHTML = all4 ? `<span>計 ${kn(all4)}kL</span>` + P.filter(p=>tot[p.k]).map(p=>`<span style="color:${({hi:'#7a5b00',reg:'#c0392b',dsl:'#2f7d1f',ker:'#2563eb'})[p.k]}">${p.n} ${kn(tot[p.k])}</span>`).join('') : '';
 }
 function fillInput(){
-  const mine = all.filter(r => r.store === store && r.date >= ds(today)).sort((a,b) => (a.date+a.slot).localeCompare(b.date+b.slot));
+  const mine = all.filter(r => r.store === store && r.date >= ds(today)).sort(byTime);
   loadedKeys = mine.map(r => r.date + '|' + r.slot);
   const rows = mine.length ? mine.map(r => ({...r, slot: baseSlot(r.slot), orig: r.date+'|'+r.slot})) : [{date: ds(addDays(1)), slot:'PM'}];
   $('rows').innerHTML = rows.map(rowHtml).join('');
@@ -235,18 +241,24 @@ function fillInput(){
   updateSums();
 }
 $('rows').addEventListener('input', updateSums);
-$('rows').addEventListener('change', updateSums);
-$('rows').addEventListener('click', e => {
-  const b = e.target.closest('.slotbtn'); if (!b) return;
-  const am = b.textContent === 'AM';
-  b.textContent = am ? 'PM' : 'AM'; b.classList.toggle('am', !am); b.classList.toggle('pm', am);
+// 日付・時間帯を変えたら、日付順→朝一・AM・PM・ラストの順に並べ直す
+function sortRows(){
+  const box = $('rows'), els = [...box.querySelectorAll('.row')];
+  const key = el => ({ date: el.querySelector('.date').value, slot: el.querySelector('.slotbtn').value });
+  els.map((el,i) => ({el, i, k: key(el)})).sort((a,b) => byTime(a.k,b.k) || a.i - b.i).forEach(x => box.appendChild(x.el));
+}
+$('rows').addEventListener('change', e => {
+  const t = e.target;
+  if (t.classList.contains('slotbtn')) { t.className = 'slotbtn ' + (SLOT_CLS[t.value] || 'c-pm'); }
+  if (t.classList.contains('slotbtn') || t.classList.contains('date')) sortRows();
+  updateSums();
 });
 $('addrow').addEventListener('click', () => {
   const rows = readRows(), last = rows[rows.length-1];
   let next = ds(addDays(1));
   if (last) { const d = parse(last.date); d.setDate(d.getDate()+1); next = ds(d); }
   $('rows').insertAdjacentHTML('beforeend', rowHtml({date: next, slot: last ? last.slot : 'PM'}));
-  updateSums();
+  sortRows(); updateSums();
 });
 $('store').addEventListener('change', () => {
   store = $('store').value;
@@ -256,6 +268,7 @@ $('store').addEventListener('change', () => {
 
 $('submit').addEventListener('click', async () => {
   if (!store) { toast('店舗を選んでください', true); $('store').focus(); return; }
+  sortRows();
   const rows = readRows();
   const warn = [];
   rows.forEach(r => { const s = P.reduce((a,p)=>a+r[p.k],0); if (s && !TRUCK_OK.includes(s)) warn.push(`${label(r.date)} ${r.slot} が ${kn(s)}kL（16・20・24kLではありません）`); if (P.some(p => r[p.k] % 2)) warn.push(`${label(r.date)} ${r.slot} に2kL単位でない数字があります`); });
@@ -295,14 +308,14 @@ function renderList(){
   $('chips').innerHTML = STORES.map(s => `<span class="chip${has(s)?'':' no'}">${has(s)?'✓ ':''}${esc(s)}</span>`).join('');
   $('gt').innerHTML = P.map(p => `<div style="background:${p.c};color:${p.t}">${p.n}<b>${kn(rows.reduce((a,r)=>a+r[p.k],0))}</b></div>`).join('');
   $('list').innerHTML = STORES.map(s => {
-    const mine = rows.filter(r => r.store === s).sort((a,b) => (a.date+a.slot).localeCompare(b.date+b.slot));
+    const mine = rows.filter(r => r.store === s).sort(byTime);
     const upd = mine.map(r => r.updated).sort().pop();
     const memo = mine.length ? mine[mine.length-1].memo : '';
     if (!mine.length) return `<div class="card"><div class="ct">${esc(s)}</div><p class="empty">まだ入力されていません</p></div>`;
     const sum = k => mine.reduce((a,r)=>a+r[k],0), tq = r => P.reduce((a,p)=>a+r[p.k],0);
     return `<div class="card"><div class="ct">${esc(s)}<small>${upd?'更新 '+esc(upd):''}</small></div>
       <table class="ot"><thead><tr><th>日付</th>${P.map(p=>`<th style="background:${p.c};color:${p.t}">${p.n}</th>`).join('')}<th style="color:var(--red)">数量</th><th>時間帯</th></tr></thead><tbody>
-      ${mine.map(r => `<tr><td>${label(r.date)}</td>${P.map(p=>`<td>${r[p.k]?kn(r[p.k]):''}</td>`).join('')}<td class="q">${kn(tq(r))}</td><td><span class="sl ${baseSlot(r.slot)==='AM'?'am':'pm'}">${slotText(esc(r.slot))}</span></td></tr>`).join('')}
+      ${mine.map(r => `<tr><td>${label(r.date)}</td>${P.map(p=>`<td>${r[p.k]?kn(r[p.k]):''}</td>`).join('')}<td class="q">${kn(tq(r))}</td><td><span class="sl ${SLOT_CLS[baseSlot(r.slot)]||'c-pm'}">${slotText(esc(r.slot))}</span></td></tr>`).join('')}
       <tr class="sum"><td>計</td>${P.map(p=>`<td>${kn(sum(p.k))}</td>`).join('')}<td class="q">${kn(P.reduce((a,p)=>a+sum(p.k),0))}</td><td></td></tr></tbody></table>
       ${memo ? `<div class="memo">📝 ${esc(memo)}</div>` : ''}</div>`;
   }).join('');
@@ -314,7 +327,7 @@ $('copyTsv').addEventListener('click', async () => {
   const from = $('showPast').checked ? '' : ds(today);
   const rows = all.filter(r => !from || r.date >= from);
   const lines = [['店舗','日付','曜日','ハイオク','レギュラー','軽油','灯油','数量','時間帯'].join('\t')];
-  STORES.forEach(s => rows.filter(r => r.store === s).sort((a,b) => (a.date+a.slot).localeCompare(b.date+b.slot)).forEach(r => {
+  STORES.forEach(s => rows.filter(r => r.store === s).sort(byTime).forEach(r => {
     const d = parse(r.date);
     lines.push([s, `${d.getMonth()+1}/${d.getDate()}`, WD[d.getDay()], r.hi||'', r.reg||'', r.dsl||'', r.ker||'', P.reduce((a,p)=>a+r[p.k],0), baseSlot(r.slot) + (slotNo(r.slot) > 1 ? `（${slotNo(r.slot)}台目）` : '')].join('\t'));
   }));
