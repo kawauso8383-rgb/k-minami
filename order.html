@@ -39,6 +39,12 @@ header h1{font-size:20px}
 .ot td:first-child{color:var(--red)}
 .ot tr.sum td{background:#f9fafb;color:var(--ink)}
 .ot td.t{color:var(--red)}
+.ot td.bad{background:#fee2e2}
+.ot tr.man td{background:#fffbeb}
+.ot td small{display:block;font-size:10px;color:#b45309}
+.ot .cell{width:100%;min-height:40px;padding:4px 0;border:1px dashed #d1d5db;border-radius:8px;text-align:center;font-weight:700;font-size:17px;background:transparent}
+.ot .cell:focus{border-style:solid;border-color:var(--acc);background:#fff}
+.ot select.slot{width:auto;min-height:36px;padding:2px 6px;border:0;font-weight:700;font-size:14px;-webkit-appearance:none;appearance:none;text-align:center}
 .slot{display:inline-block;border-radius:8px;padding:1px 10px;font-size:14px}
 .slot.am{background:#dbeafe;color:#1d4ed8}.slot.pm{background:#fee2e2;color:#b91c1c}
 .acts{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin-top:14px}
@@ -110,6 +116,8 @@ header h1{font-size:20px}
   <h2 class="big" id="headline">計算中…</h2>
   <p class="mut" id="sub"></p>
   <div class="scroll"><table class="ot" id="ot"></table></div>
+  <p class="mut" style="margin:6px 0 0">数字や時間帯はタップして直せます。直すと、その後の日の分も合わせて計算し直します。</p>
+  <button class="ghost" id="ovReset" hidden style="margin-top:8px;width:100%">↩︎ 自動計算に戻す</button>
   <div class="acts">
     <button class="line" id="line">💬 LINEで送る</button>
     <button class="copy" id="copy">コピー</button>
@@ -214,6 +222,7 @@ if(!S.stock){S.stock=clone(SAMPLE);S.sample=true}
 const base=new Date();base.setHours(0,0,0,0);
 if(S.price&&S.price.date){const[y,m,dd]=S.price.date.split('-').map(Number);if(new Date(y,m-1,dd)<=base)S.price={dir:'',date:'',days:1}}
 if(S.fixedDate!==ymd(base)){S.fixed={};S.fixedDate=ymd(base);S.end=null}
+S.ov=S.ov||{};for(const k in S.ov){const[y,m,d]=k.split('|')[0].split('-').map(Number);if(new Date(y,m-1,d)<=base)delete S.ov[k]}
 S.days=S.days||{};delete S.off;
 S.set.slots.forEach((x,i)=>{if(!('use' in x))x.use=DEF.slots[i].use});
 if(S.v!==2){S.set.safety=0;S.v=2}
@@ -249,6 +258,7 @@ function endIdx(){
   return nextOrder();
 }
 
+const ovKey=(day,i)=>ymd(dayDate(day))+'|'+i;
 let memo={};
 // その月の数字がなければ、いちばん近い過去の月を使う
 function srcKey(d){
@@ -292,15 +302,20 @@ function plan(){
   const sl=[];
   for(let day=0;day<=E+10;day++){
     if(fl(day).noDel)continue;
-    s.slots.forEach((x,i)=>{const t=day*24+(+x.h);if(t<=now)return;const fx=day===0&&P.some(p=>kl((S.fixed[i]||{})[p.k])>0);if(!x.use&&!fx)return;sl.push({day,i,t,n:x.n,mode:day===0?'fixed':day<=E?'auto':'look'})});
+    s.slots.forEach((x,i)=>{const t=day*24+(+x.h);if(t<=now)return;const fx=day===0&&P.some(p=>kl((S.fixed[i]||{})[p.k])>0);const ov=day>=1&&day<=E&&S.ov[ovKey(day,i)];if(!x.use&&!fx&&!ov)return;sl.push({day,i,t,n:x.n,mode:day===0?'fixed':day<=E?'auto':'look'})});
   }
   const out=[],warns=[];let tPrev=now;
   sl.forEach((x,j)=>{
     if(x.mode==='look')return;
     const tNext=j+1<sl.length?sl[j+1].t:(E+11)*24;
     P.forEach(p=>st[p.k]-=sales(p.k,tPrev,x.t));
-    const arr={...st},note=[];let ord={hi:0,reg:0,dsl:0,ker:0},truck=null;
-    if(x.mode==='fixed'){
+    const arr={...st},note=[];let ord={hi:0,reg:0,dsl:0,ker:0},truck=null,manual=false;
+    const ov=x.mode==='auto'?S.ov[ovKey(x.day,x.i)]:null;
+    if(ov){
+      manual=true;P.forEach(p=>{ord[p.k]=+ov[p.k]||0;if(ord[p.k]&&st[p.k]+ord[p.k]>cap[p.k]+1e-6)note.push(`${p.n}がタンクに入りきらない見込み（空き ${f1(cap[p.k]-st[p.k])}kL）`)});
+      const sum=P.reduce((a,p)=>a+ord[p.k],0);
+      if(sum>0){truck=[sum,`手動 ${kn(sum)}kL`,sum>24?2:1];if(!TRUCKS.some(c=>c[0]===sum))note.push('合計がローリーの量（16・20・24kL、2台なら32〜48kL）に合っていません');if(P.some(p=>ord[p.k]%2))note.push('2kL単位になっていない油種があります')}
+    }else if(x.mode==='fixed'){
       const fx=S.fixed[x.i]||{};
       P.forEach(p=>{ord[p.k]=kl(fx[p.k]);if(ord[p.k]&&st[p.k]+ord[p.k]>cap[p.k]+1e-6)note.push(`${p.n}がタンクに入りきらない見込み（空き ${f1(cap[p.k]-st[p.k])}kL）`)});
     }else{
@@ -329,7 +344,7 @@ function plan(){
       }
     }
     P.forEach(p=>{st[p.k]+=ord[p.k];if(arr[p.k]<min[p.k])warns.push(`${md(dayDate(x.day))} ${x.n}便の前に${p.n}が最低在庫（${f1(min[p.k])}kL）を割る見込み`)});
-    out.push({x,arr,ord,after:{...st},truck,note});
+    out.push({x,arr,ord,after:{...st},truck,note,manual});
     tPrev=x.t;
   });
   return {out,warns,cap,E};
@@ -375,13 +390,15 @@ function renderEnd(){
 let lastText='';
 function renderResult(){
   const {out,warns,cap,E}=plan();
+  window._lastOut=out;
   const auto=out.filter(o=>o.x.mode==='auto'&&o.truck);
+  $('ovReset').hidden=!Object.keys(S.ov).length;
   const trucks=auto.reduce((a,o)=>a+o.truck[2],0);
   $('headline').textContent=auto.length?`${md(dayDate(1))}〜${md(dayDate(E))}分：${auto.length}便・ローリー${trucks}台`:`${md(dayDate(1))}〜${md(dayDate(E))}分：発注は不要`;
   $('sub').textContent=`在庫 ${$('now').value||'15:00'} 時点から計算。`;
   const hd=[['日付','#fff','#1f2937'],...P.map(p=>[p.n,p.c,p.tc]),['数量','#fff','#dc2626'],['時間帯','#fff','#1f2937']];
   const sumP=k=>auto.reduce((a,o)=>a+o.ord[k],0),tq=o=>P.reduce((a,p)=>a+o.ord[p.k],0);
-  $('ot').innerHTML=`<thead><tr>${hd.map(([n,c,t])=>`<th style="background:${c};color:${t}">${n}</th>`).join('')}</tr></thead><tbody>${auto.map(o=>{const d=dayDate(o.x.day);return `<tr><td>${d.getDate()}(${WD[d.getDay()]})</td>${P.map(p=>`<td>${o.ord[p.k]?kn(o.ord[p.k]):''}</td>`).join('')}<td class="t">${kn(tq(o))}</td><td><span class="slot ${o.x.n==='AM'?'am':'pm'}">${o.x.n}</span></td></tr>`}).join('')}<tr class="sum"><td>計</td>${P.map(p=>`<td>${kn(sumP(p.k))}</td>`).join('')}<td class="t">${kn(P.reduce((a,p)=>a+sumP(p.k),0))}</td><td></td></tr></tbody>`;
+  $('ot').innerHTML=`<thead><tr>${hd.map(([n,c,t])=>`<th style="background:${c};color:${t}">${n}</th>`).join('')}</tr></thead><tbody>${auto.map(o=>{const d=dayDate(o.x.day),k=ovKey(o.x.day,o.x.i),bad=o.manual&&o.note.length;return `<tr class="${o.manual?'man':''}"><td>${d.getDate()}(${WD[d.getDay()]})${o.manual?'<small>手動</small>':''}</td>${P.map(p=>`<td><input class="cell" inputmode="numeric" data-ov="${k}" data-p="${p.k}" value="${o.ord[p.k]?kn(o.ord[p.k]):''}" aria-label="${p.n}"></td>`).join('')}<td class="t${bad?' bad':''}">${kn(tq(o))}</td><td><select class="slot ${o.x.n==='AM'?'am':'pm'}" data-ovslot="${k}" aria-label="時間帯">${S.set.slots.map((sl,i)=>sl.use||i===o.x.i?`<option value="${i}"${i===o.x.i?' selected':''}>${sl.n}</option>`:'').join('')}</select></td></tr>`}).join('')}<tr class="sum"><td>計</td>${P.map(p=>`<td>${kn(sumP(p.k))}</td>`).join('')}<td class="t">${kn(P.reduce((a,p)=>a+sumP(p.k),0))}</td><td></td></tr></tbody>`;
   $('tot').innerHTML=P.map(p=>`<div><span><i class="dot" style="background:${p.c}"></i>${p.n}</span><b>${f1(Array.from({length:E},(_,i)=>daily(p.k,i+1)).reduce((a,b)=>a+b,0))}kL</b>売れる予測</div>`).join('');
   $('warns').innerHTML=warns.map(w=>`<div class="warn">${w}</div>`).join('');
   const byDay={};out.forEach(o=>(byDay[o.x.day]=byDay[o.x.day]||[]).push(o));
@@ -404,7 +421,9 @@ function renderResult(){
     html+='</div></div>';
   }
   $('days').innerHTML=html;
-  lastText=`京都南SS\n`+(auto.length?auto.map(o=>{const d=dayDate(o.x.day);return `${d.getDate()}(${WD[d.getDay()]}) ${o.x.n}：`+P.filter(p=>o.ord[p.k]>0).map(p=>`${p.n}${kn(o.ord[p.k])}`).join(' ')+` ＝${kn(tq(o))}`}).join('\n')+`\n計：`+P.filter(p=>sumP(p.k)>0).map(p=>`${p.n}${kn(sumP(p.k))}`).join(' ')+` ＝${kn(P.reduce((a,p)=>a+sumP(p.k),0))}`:'発注なし');
+  const LN={hi:'ハイオク・',reg:'レギュラー',dsl:'軽油・・・',ker:'灯油・・・'};
+  const lines=o=>P.filter(p=>o.ord[p.k]>0).map(p=>`${LN[p.k]}：${kn(o.ord[p.k])}`).join('\n');
+  lastText=`【京都南SS オーダー】\n\n`+(auto.length?auto.map(o=>{const d=dayDate(o.x.day);return `■${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]}) ${o.x.n}　${kn(tq(o))}kL\n`+lines(o)}).join('\n\n')+`\n\n【合計】${kn(P.reduce((a,p)=>a+sumP(p.k),0))}kL\n`+P.filter(p=>sumP(p.k)>0).map(p=>`${LN[p.k]}：${kn(sumP(p.k))}`).join('\n'):'発注なし');
 }
 
 function renderPrice(){
@@ -441,6 +460,16 @@ $('cal').addEventListener('click',e=>{
   (S.days[k]=S.days[k]||{})[f]=!cur;save();all();
 });
 $('endAuto').addEventListener('click',()=>{S.end=null;save();all()});
+// ✏️ オーダー表の数量・時間帯を手で直す
+const rowVals=k=>{const o=(window._lastOut||[]).find(o=>ovKey(o.x.day,o.x.i)===k);return o?{...o.ord}:{hi:0,reg:0,dsl:0,ker:0}};
+$('ot').addEventListener('change',e=>{
+  const t=e.target,ds=t.dataset;
+  if(ds.ov){const cur=S.ov[ds.ov]||rowVals(ds.ov);cur[ds.p]=Math.max(0,parseFloat(t.value)||0);S.ov[ds.ov]=cur}
+  else if(ds.ovslot){const[dk,oi]=ds.ovslot.split('|'),nk=dk+'|'+t.value;S.ov[nk]=S.ov[ds.ovslot]||rowVals(ds.ovslot);S.ov[ds.ovslot]={hi:0,reg:0,dsl:0,ker:0}}
+  else return;
+  save();renderResult();
+});
+$('ovReset').addEventListener('click',()=>{S.ov={};save();renderResult()});
 $('copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(lastText);$('copied').textContent='コピーしました'}
   catch(e){$('copied').textContent=lastText}
