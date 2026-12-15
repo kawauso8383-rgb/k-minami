@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>京都南SS 発注計算</title>
+<title>発注計算</title>
 <link rel="apple-touch-icon" href="https://kawauso8383-rgb.github.io/icon/icon.png.jpg?v=5">
 <style>
 :root{--bg:#f3f4f6;--card:#fff;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--acc:#10b981;--accd:#047857;--hi:#ffe600;--reg:#e06666;--dsl:#b6d7a8;--ker:#4a86e8;--red:#dc2626}
@@ -107,7 +107,7 @@ header h1{font-size:20px}
 <body>
 <div class="wrap">
 <header>
-  <h1>⛽️ 京都南SS 発注計算</h1>
+  <h1>⛽️ <select id="storeSel" aria-label="店舗" style="width:auto;min-height:40px;padding:2px 8px;font-size:18px;font-weight:700;border:1.5px solid var(--acc);border-radius:10px;background:#ecfdf5;color:var(--accd)"></select> 発注計算</h1>
   <button class="ghost" id="reload">🔄 シートから読み直す</button>
 </header>
 <p id="sync">シートから読み込み中…</p>
@@ -190,10 +190,24 @@ header h1{font-size:20px}
 </div>
 <script>
 {
-const KEY='kyotominami-order-v1';
-const P=[{k:'hi',n:'ハイオク',t:[1],c:'var(--hi)',tc:'#7a5b00'},{k:'reg',n:'レギュラー',t:[2,3,4,5],c:'var(--reg)',tc:'#fff'},{k:'dsl',n:'軽油',t:[6],c:'var(--dsl)',tc:'#1f4d12'},{k:'ker',n:'灯油',t:[7],c:'var(--ker)',tc:'#fff'}];
-const TN={1:'No.1 ハイオク',2:'No.2 レギュラー',3:'No.3 レギュラー',4:'No.4 レギュラー',5:'No.5 レギュラー',6:'No.6 軽油',7:'No.7 灯油'};
-const TC={1:'var(--hi)',2:'var(--reg)',3:'var(--reg)',4:'var(--reg)',5:'var(--reg)',6:'var(--dsl)',7:'var(--ker)'};
+// ===== 店舗ごとの設定（タンク：[名前, 油種, 最大kL, 最低kL]）=====
+const STORES={
+  '京都南SS':{key:'kyotominami-order-v1',hiShare:8.4,
+    gas:'https://script.google.com/macros/s/AKfycbyFiH5MHcUzcsXyqcG6wnb23PQ3R6S27pkCvru5VSnazxO-NMYu2Lekltrxt0dWPaUQ/exec',
+    tanks:[['No.1 ハイオク','hi',11.3,0.3],['No.2 レギュラー','reg',11.3,0.3],['No.3 レギュラー','reg',11.3,0.3],['No.4 レギュラー','reg',11.3,0.3],['No.5 レギュラー','reg',11.3,0.3],['No.6 軽油','dsl',11.3,0.3],['No.7 灯油','ker',11.3,0.3]]},
+  '小倉SS':{key:'kyotominami-order-v1-小倉SS',hiShare:5.5,mon:{},
+    gas:'https://script.google.com/macros/s/AKfycbxpZKNT2m9y-SQjHh-Oid680Uwbzg2s0cOtGCCUc8NvFuNpJNoZH71fnd2LlUf5fLqHZA/exec',
+    tanks:[['ハイオク','hi',11,1],['レギュラー','reg',44,1],['軽油','dsl',11,1],['灯油','ker',22,1]]}
+};
+// URLの最後に ?store=ogura のように付けると、その店舗で開く
+const STORE_CODE={kyoto:'京都南SS',ogura:'小倉SS',koga:'古賀SS'};
+let CUR='京都南SS';try{const c=localStorage.getItem('order-store');if(c&&STORES[c])CUR=c}catch(e){}
+{const q=new URLSearchParams(location.search).get('store');if(q&&STORES[STORE_CODE[q]||q]){CUR=STORE_CODE[q]||q;try{localStorage.setItem('order-store',CUR)}catch(e){}}}
+const CFG=STORES[CUR],KEY=CFG.key;
+const TANKS=CFG.tanks.map((t,i)=>({no:i+1,n:t[0],p:t[1],max:t[2],min:t[3]}));
+const P=[{k:'hi',n:'ハイオク',c:'var(--hi)',tc:'#7a5b00'},{k:'reg',n:'レギュラー',c:'var(--reg)',tc:'#fff'},{k:'dsl',n:'軽油',c:'var(--dsl)',tc:'#1f4d12'},{k:'ker',n:'灯油',c:'var(--ker)',tc:'#fff'}];
+P.forEach(p=>p.t=TANKS.filter(t=>t.p===p.k).map(t=>t.no));
+const TN={},TC={};TANKS.forEach(t=>{TN[t.no]=t.n;TC[t.no]=P.find(p=>p.k===t.p).c});
 const BANDS=[0,6,12,17,20,24];
 const BANDN=['0〜6時','6〜12時','12〜17時','17〜20時','20〜24時'];
 const WD='日月火水木金土';
@@ -202,11 +216,12 @@ const HOL=new Set(['2027-1-1','2027-1-11','2027-2-11','2027-2-23','2027-3-21','2
 const DEF={
   mon:{'2025-1':[621.4,54.3,81.0],'2025-2':[616.4,50.8,85.9],'2025-3':[688.2,60.6,41.4],'2025-4':[669.9,62.7,9.6],'2025-5':[700.9,60.5,2.7],'2025-6':[681.4,58.5,1.2],'2025-7':[763.2,63.5,0.4],'2025-8':[788.8,61.2,0.5],'2025-9':[680.2,57.9,1.6],'2025-10':[649.5,53.7,13.8],'2025-11':[687.7,51.3,45.6],'2025-12':[753.5,54.9,83.7],
     '2026-1':[677.8,48.9,101.9],'2026-2':[625.5,46.5,78.7],'2026-3':[698.5,59.0,44.8],'2026-4':[593.9,59.8,6.4],'2026-5':[685.8,59.1,2.1],'2026-6':[693.8,53.9,0.9],'2026-7':[840.3,60.1,0.8],'2026-8':[912.9,61.7,0.7],'2026-9':[786.5,54,1.7],'2026-10':[778.1,53.3,8.9],'2026-11':[754.6,51.8,42.7]},
-  hiShare:8.4,wk:1.5,safety:0,upPct:90,lowPct:20,tmax:11.3,tmin:0.3,myOff:3,
+  hiShare:CFG.hiShare,wk:1.5,safety:0,upPct:90,lowPct:20,tmax:11.3,tmin:0.3,myOff:3,
   slots:[{n:'朝一',h:6,use:false},{n:'AM',h:12,use:true},{n:'PM',h:17,use:true},{n:'ラスト',h:20,use:false}],
   shares:[6,30,30,20,14]
 };
-const SAMPLE={1:6.5,2:8.2,3:7.6,4:8.9,5:8.4,6:6.4,7:7.1};
+const SAMPLE=CUR==='京都南SS'?{1:6.5,2:8.2,3:7.6,4:8.9,5:8.4,6:6.4,7:7.1}:Object.fromEntries(TANKS.map(t=>[t.no,+(t.max*.5).toFixed(1)]));
+if(CFG.mon)DEF.mon=JSON.parse(JSON.stringify(CFG.mon));
 const clone=o=>JSON.parse(JSON.stringify(o));
 const ymd=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -266,6 +281,7 @@ function srcKey(d){
   let y=d.getFullYear(),m=d.getMonth()+1;
   for(let n=0;n<36;n++){const r=S.set.mon[y+'-'+m];if(r&&r.some(x=>+x>0))return[y,m];m--;if(!m){m=12;y--}}
   const ks=Object.keys(S.set.mon).sort((a,b)=>{const[p,q]=a.split('-').map(Number),[u,w]=b.split('-').map(Number);return(u*12+w)-(p*12+q)});
+  if(!ks.length)return[d.getFullYear(),d.getMonth()+1];
   return ks[0].split('-').map(Number);
 }
 function daily(pk,i){
@@ -274,7 +290,7 @@ function daily(pk,i){
   const src=pk==='ker'?new Date(y-1,m,1):new Date(y,m-1,1);
   const k=srcKey(src),sy=k[0],sm=k[1]-1,row=s.mon[sy+'-'+(sm+1)],dim=new Date(sy,sm+1,0).getDate();
   let we=0;for(let x=1;x<=dim;x++)if(isWeekend(new Date(sy,sm,x)))we++;
-  const c=pk==='ker'?2:pk==='dsl'?1:0,v=+row[c]||0;
+  const c=pk==='ker'?2:pk==='dsl'?1:0,v=+(row||[])[c]||0;
   const M=pk==='hi'?v*s.hiShare/100:pk==='reg'?v*(1-s.hiShare/100):v;
   const r=M/((dim-we)+we*s.wk);
   return memo[key]=r*(fl(i).off?s.wk:1);
@@ -299,7 +315,7 @@ const nowH=()=>{const v=$('now').value||'15:00';const[h,m]=v.split(':').map(Numb
 function plan(){
   memo={};
   const s=S.set,now=nowH(),E=endIdx(),cap={},min={},st={};
-  P.forEach(p=>{cap[p.k]=p.t.length*s.tmax;min[p.k]=p.t.length*s.tmin;st[p.k]=p.t.reduce((a,t)=>a+kl(S.stock[t]),0)});
+  P.forEach(p=>{const tk=TANKS.filter(t=>t.p===p.k);cap[p.k]=tk.reduce((a,t)=>a+t.max,0);min[p.k]=tk.reduce((a,t)=>a+t.min,0);st[p.k]=p.t.reduce((a,t)=>a+kl(S.stock[t]),0)});
   const sl=[];
   for(let day=0;day<=E+10;day++){
     if(fl(day).noDel)continue;
@@ -362,7 +378,7 @@ function plan(){
 }
 
 function renderTanks(){
-  $('tanks').innerHTML=[1,2,3,4,5,6,7].map(t=>`<label><span><i class="dot" style="background:${TC[t]}"></i>${TN[t]}</span><input inputmode="decimal" data-tank="${t}" value="${S.stock[t]??''}"></label>`).join('');
+  $('tanks').innerHTML=TANKS.map(x=>x.no).map(t=>`<label><span><i class="dot" style="background:${TC[t]}"></i>${TN[t]}<small style="color:var(--mut);font-weight:400">（最大${TANKS[t-1].max}）</small></span><input inputmode="decimal" data-tank="${t}" value="${S.stock[t]??''}"></label>`).join('');
   $('sampleNote').hidden=!S.sample;
 }
 function renderFixed(){
@@ -375,7 +391,7 @@ function renderSettings(){
   const rows=[];{let y=base.getFullYear(),m=base.getMonth();if(!m){m=12;y--}while(y>2025||(y===2025&&m>=1)){rows.push(y+'-'+m);m--;if(!m){m=12;y--}}}
   rows.forEach(k=>{if(!s.mon[k])s.mon[k]=['','','']});
   $('months').innerHTML=rows.map(k=>{const[y,m]=k.split('-');return `<tr><td style="white-space:nowrap">${y}年${m}月</td>${[0,1,2].map(c=>`<td><input inputmode="decimal" data-mon="${k}" data-c="${c}" value="${s.mon[k][c]}"></td>`).join('')}</tr>`}).join('');
-  const R=[['hiShare','ガソリンのうちハイオクの割合（%）'],['wk','土日・休日の倍率'],['safety','残しておく在庫（その日の販売量の何日分）'],['upPct','入れたあとの上限の目安（満タンの何%）'],['lowPct','切らさない下限の目安（満タンの何%）'],['tmax','タンク1本に入る最大量（kL）'],['tmin','タンク1本の最低在庫（kL）']];
+  const R=[['hiShare','ガソリンのうちハイオクの割合（%）'],['wk','土日・休日の倍率'],['safety','残しておく在庫（その日の販売量の何日分）'],['upPct','入れたあとの上限の目安（満タンの何%）'],['lowPct','切らさない下限の目安（満タンの何%）']];
   $('rules').innerHTML=R.map(([k,l])=>`<label>${l}<input inputmode="decimal" data-set="${k}" value="${s[k]}"></label>`).join('');
   $('slotset').innerHTML=s.slots.map((x,i)=>`<label><span><input type="checkbox" data-use="${i}"${x.use?' checked':''} style="width:22px;min-height:22px;height:22px;vertical-align:middle;margin-right:8px;accent-color:var(--acc)">${x.n}の便を使う</span><input inputmode="decimal" data-slot="${i}" value="${x.h}"></label>`).join('');
   $('shareset').innerHTML=BANDN.map((n,i)=>`<label>${n}<input inputmode="decimal" data-share="${i}" value="${s.shares[i]}"></label>`).join('');
@@ -434,7 +450,7 @@ function renderResult(){
   $('days').innerHTML=html;
   const LN={hi:'ハイオク・',reg:'レギュラー',dsl:'軽油・・・',ker:'灯油・・・'};
   const lines=o=>P.filter(p=>o.ord[p.k]>0).map(p=>`${LN[p.k]}：${kn(o.ord[p.k])}`).join('\n');
-  lastText=`【京都南SS オーダー】\n\n`+(auto.length?auto.map(o=>{const d=dayDate(o.x.day);return `■${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]}) ${o.x.n}　${kn(tq(o))}kL\n`+lines(o)}).join('\n\n')+`\n\n【合計】${kn(P.reduce((a,p)=>a+sumP(p.k),0))}kL\n`+P.filter(p=>sumP(p.k)>0).map(p=>`${LN[p.k]}：${kn(sumP(p.k))}`).join('\n'):'発注なし');
+  lastText=`【${CUR} オーダー】\n\n`+(auto.length?auto.map(o=>{const d=dayDate(o.x.day);return `■${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]}) ${o.x.n}　${kn(tq(o))}kL\n`+lines(o)}).join('\n\n')+`\n\n【合計】${kn(P.reduce((a,p)=>a+sumP(p.k),0))}kL\n`+P.filter(p=>sumP(p.k)>0).map(p=>`${LN[p.k]}：${kn(sumP(p.k))}`).join('\n'):'発注なし');
 }
 
 function renderPrice(){
@@ -488,7 +504,7 @@ $('copy').addEventListener('click',async()=>{
 $('reset').addEventListener('click',()=>{S.set=clone(DEF);save();renderSettings();all()});
 
 // ===== スプレッドシートから読み込み（入力アプリと同じGASを使う）=====
-const GAS_URL="https://script.google.com/macros/s/AKfycbyFiH5MHcUzcsXyqcG6wnb23PQ3R6S27pkCvru5VSnazxO-NMYu2Lekltrxt0dWPaUQ/exec";
+const GAS_URL=CFG.gas;
 const slash=d=>`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
 let syncTimer=null;
 window.onOrderData=res=>{
@@ -498,9 +514,9 @@ window.onOrderData=res=>{
   const rows=res.rows||[],today=slash(base),yd=new Date(base);yd.setDate(yd.getDate()-1);const yest=slash(yd);
   const tr=[...rows].reverse().find(x=>x.date===today),yr=[...rows].reverse().find(x=>x.date===yest);
   const msg=[];
-  if(tr){[1,2,3,4,5,6,7].forEach((t,i)=>S.stock[t]=tr.stock[i]);S.sample=false;if(tr.time)$('now').value=tr.time;msg.push(`今日 ${tr.time||''} の15時在庫を読み込みました`)}
+  if(tr){if(Array.isArray(tr.stock))TANKS.forEach((t,i)=>S.stock[t.no]=tr.stock[i]);else P.forEach(p=>{const a=(tr.stock||{})[p.k]||[];p.t.forEach((no,i)=>{if(a[i]!=null)S.stock[no]=a[i]})});S.sample=false;if(tr.time)$('now').value=tr.time;msg.push(`今日 ${tr.time||''} の15時在庫を読み込みました`)}
   else{$('stockd').open=true;const L=rows[rows.length-1];msg.push(`今日の15時報告はまだありません${L?`（最新は${L.date}）`:''}。在庫は手で入れてください`)}
-  if(yr){const k=['hi','reg','dsl','ker'];S.fixed={1:{},2:{}};k.forEach((p,i)=>{S.fixed[1][p]=yr.am[i]||'';S.fixed[2][p]=yr.pm[i]||''});msg.push('今日のAM・PMの入荷は昨日の報告から入れました')}
+  if(yr){const k=['hi','reg','dsl','ker'],g=(o,i,p)=>Array.isArray(o)?o[i]:(o||{})[p];S.fixed={1:{},2:{}};k.forEach((p,i)=>{S.fixed[1][p]=(g(yr.am,i,p)||g(yr.day,i,p))||'';S.fixed[2][p]=g(yr.pm,i,p)||''});msg.push('今日のAM・PMの入荷は昨日の報告から入れました')}
   $('sync').textContent=msg.join('。');
   save();renderTanks();renderSettings();all();
 };
@@ -516,11 +532,14 @@ async function loadSheet(){
   document.body.appendChild(sc);
 }
 $('reload').addEventListener('click',loadSheet);
+$('storeSel').innerHTML=Object.keys(STORES).map(k=>`<option${k===CUR?' selected':''}>${k}</option>`).join('');
+document.title=CUR+' 発注計算';
+$('storeSel').addEventListener('change',e=>{const v=e.target.value;try{localStorage.setItem('order-store',v)}catch(x){}const code=Object.keys(STORE_CODE).find(k=>STORE_CODE[k]===v);location.href=location.pathname+(code?'?store='+code:'')});
 $('line').addEventListener('click',()=>{location.href='line://msg/text/'+encodeURIComponent(lastText)});
 
 // ===== 全店舗オーダーフォーム（lorry.html）に送る =====
 const LORRY_URL="https://script.google.com/macros/s/AKfycbz1JqwrvXylNkA2GW6pVOrH16QYckITZkxf84e40kzJaUq9AdyvWQkZzJ0zFr1Q_pNlBA/exec";
-const MY_STORE="京都南SS";
+const MY_STORE=CUR;
 const lorry=async params=>{
   const q=Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
   const r=await fetch(LORRY_URL+'?'+q+'&_t='+Date.now(),{credentials:'omit'});
@@ -547,7 +566,7 @@ $('toForm').addEventListener('click',async()=>{
     });
     const res=await lorry({action:'save',data:JSON.stringify({store:MY_STORE,rows,memo:''})});
     if(!res||!res.ok)throw (res&&res.error)||'保存に失敗しました';
-    $('copied').innerHTML='✅ フォームに送りました。<a href="lorry.html#list" style="color:var(--accd);font-weight:700">全店舗の一覧を見る</a>';
+    $('copied').innerHTML='✅ フォームに送りました。<a href="https://kawauso8383-rgb.github.io/k-minami/lorry.html#list" style="color:var(--accd);font-weight:700">全店舗の一覧を見る</a>';
   }catch(err){$('copied').textContent='送れませんでした：'+err}
   finally{btn.disabled=false;btn.textContent='📮 全店舗オーダーフォームに送る'}
 });
