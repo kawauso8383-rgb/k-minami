@@ -201,7 +201,7 @@ const HOL=new Set(['2027-1-1','2027-1-11','2027-2-11','2027-2-23','2027-3-21','2
 const DEF={
   mon:{'2025-1':[621.4,54.3,81.0],'2025-2':[616.4,50.8,85.9],'2025-3':[688.2,60.6,41.4],'2025-4':[669.9,62.7,9.6],'2025-5':[700.9,60.5,2.7],'2025-6':[681.4,58.5,1.2],'2025-7':[763.2,63.5,0.4],'2025-8':[788.8,61.2,0.5],'2025-9':[680.2,57.9,1.6],'2025-10':[649.5,53.7,13.8],'2025-11':[687.7,51.3,45.6],'2025-12':[753.5,54.9,83.7],
     '2026-1':[677.8,48.9,101.9],'2026-2':[625.5,46.5,78.7],'2026-3':[698.5,59.0,44.8],'2026-4':[593.9,59.8,6.4],'2026-5':[685.8,59.1,2.1],'2026-6':[693.8,53.9,0.9],'2026-7':[840.3,60.1,0.8],'2026-8':[912.9,61.7,0.7],'2026-9':[786.5,54,1.7],'2026-10':[778.1,53.3,8.9],'2026-11':[754.6,51.8,42.7]},
-  hiShare:8.4,wk:1.5,safety:0,tmax:11.3,tmin:0.3,myOff:3,
+  hiShare:8.4,wk:1.5,safety:0,upPct:90,lowPct:20,tmax:11.3,tmin:0.3,myOff:3,
   slots:[{n:'朝一',h:6,use:false},{n:'AM',h:12,use:true},{n:'PM',h:17,use:true},{n:'ラスト',h:20,use:false}],
   shares:[6,30,30,20,14]
 };
@@ -320,13 +320,23 @@ function plan(){
       P.forEach(p=>{ord[p.k]=kl(fx[p.k]);if(ord[p.k]&&st[p.k]+ord[p.k]>cap[p.k]+1e-6)note.push(`${p.n}がタンクに入りきらない見込み（空き ${f1(cap[p.k]-st[p.k])}kL）`)});
     }else{
       const sp={},rq={},need={};let any=false;
+      const pm=pmode(x.day,x.t);
+      // 上限の目安（値上げ前は満タンまで）と、下限の目安
+      const upR=pm==='up'?1:Math.min(1,Math.max(.3,(+s.upPct||100)/100)),lowR=Math.max(0,Math.min(.8,(+s.lowPct||0)/100));
+      const room=(k,c)=>Math.max(0,Math.floor((c-st[k])/2+1e-9)*2);
       P.forEach(p=>{
-        sp[p.k]=Math.max(0,Math.floor((cap[p.k]-st[p.k])/2+1e-9)*2);
-        const lack=min[p.k]+daily(p.k,x.day)*s.safety+sales(p.k,x.t,tNext)-st[p.k];
+        sp[p.k]=room(p.k,cap[p.k]*upR);
+        const floor=Math.max(min[p.k],cap[p.k]*lowR);
+        const lack=floor+daily(p.k,x.day)*s.safety+sales(p.k,x.t,tNext)-st[p.k];
         need[p.k]=lack>0.05;rq[p.k]=0;
-        if(need[p.k]){any=true;let q=Math.max(2,Math.ceil(lack/2-1e-9)*2);if(q>sp[p.k]){note.push(`${p.n}は空きが足りず ${sp[p.k]}kL まで`);q=sp[p.k]}rq[p.k]=q}
+        if(need[p.k]){any=true;let q=Math.max(2,Math.ceil(lack/2-1e-9)*2);
+          if(q>sp[p.k]){const hard=room(p.k,cap[p.k]);
+            if(q<=hard){sp[p.k]=q;note.push(`${p.n}は上限の目安（${Math.round(upR*100)}%）を少し超えます`)}
+            else{sp[p.k]=hard;q=hard;note.push(`${p.n}は空きが足りず ${hard}kL まで`)}}
+          rq[p.k]=q}
       });
-      const pm=pmode(x.day,x.t),spT0=P.reduce((a,p)=>a+sp[p.k],0);
+      if(any&&P.reduce((a,p)=>a+sp[p.k],0)<16){P.forEach(p=>sp[p.k]=room(p.k,cap[p.k]));note.push(`ローリーの最小量（16kL）に合わせるため、上限の目安を超えて入れます`)}
+      const spT0=P.reduce((a,p)=>a+sp[p.k],0);
       if(pm==='up'&&spT0>=16)any=true;
       if(pm==='up')note.push('値上げ前なので、入るだけ多めに入れています');
       if(pm==='down'&&any)note.push('値下げ前なので、必要な分だけ小さめのローリーで');
@@ -364,7 +374,7 @@ function renderSettings(){
   const rows=[];{let y=base.getFullYear(),m=base.getMonth();if(!m){m=12;y--}while(y>2025||(y===2025&&m>=1)){rows.push(y+'-'+m);m--;if(!m){m=12;y--}}}
   rows.forEach(k=>{if(!s.mon[k])s.mon[k]=['','','']});
   $('months').innerHTML=rows.map(k=>{const[y,m]=k.split('-');return `<tr><td style="white-space:nowrap">${y}年${m}月</td>${[0,1,2].map(c=>`<td><input inputmode="decimal" data-mon="${k}" data-c="${c}" value="${s.mon[k][c]}"></td>`).join('')}</tr>`}).join('');
-  const R=[['hiShare','ガソリンのうちハイオクの割合（%）'],['wk','土日・休日の倍率'],['safety','残しておく在庫（その日の販売量の何日分）'],['tmax','タンク1本に入る最大量（kL）'],['tmin','タンク1本の最低在庫（kL）']];
+  const R=[['hiShare','ガソリンのうちハイオクの割合（%）'],['wk','土日・休日の倍率'],['safety','残しておく在庫（その日の販売量の何日分）'],['upPct','入れたあとの上限の目安（満タンの何%）'],['lowPct','切らさない下限の目安（満タンの何%）'],['tmax','タンク1本に入る最大量（kL）'],['tmin','タンク1本の最低在庫（kL）']];
   $('rules').innerHTML=R.map(([k,l])=>`<label>${l}<input inputmode="decimal" data-set="${k}" value="${s[k]}"></label>`).join('');
   $('slotset').innerHTML=s.slots.map((x,i)=>`<label><span><input type="checkbox" data-use="${i}"${x.use?' checked':''} style="width:22px;min-height:22px;height:22px;vertical-align:middle;margin-right:8px;accent-color:var(--acc)">${x.n}の便を使う</span><input inputmode="decimal" data-slot="${i}" value="${x.h}"></label>`).join('');
   $('shareset').innerHTML=BANDN.map((n,i)=>`<label>${n}<input inputmode="decimal" data-share="${i}" value="${s.shares[i]}"></label>`).join('');

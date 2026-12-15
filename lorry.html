@@ -44,6 +44,7 @@ textarea{width:100%;min-height:64px;border:1px solid #d1d5db;border-radius:10px;
 .note{font-size:12px;color:var(--red);margin-top:6px;font-weight:600}
 
 /* 一覧 */
+.card.sent{border:2px solid var(--acc)}
 .prog{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .prog b{font-size:22px;color:var(--accd)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -110,6 +111,14 @@ table.ot{width:100%;border-collapse:collapse;text-align:center;font-variant-nume
 
 <!-- 📋 一覧 -->
 <section id="sec-list" class="hidden">
+  <div class="card sent hidden" id="sent">
+    <div class="ct">✅ 送信しました</div>
+    <p class="mut">一覧に反映されています。LINEで知らせたいときだけ、下のボタンを押してください（リンクなしの1行だけ送られます）。</p>
+    <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin-top:10px">
+      <button class="submit" id="lineBtn" style="min-height:46px;font-size:15px">💬 LINEで一言知らせる</button>
+      <button class="copy" id="sentClose" style="margin:0">閉じる</button>
+    </div>
+  </div>
   <div class="card">
     <div class="prog"><span>入力済み</span><b id="done">-</b></div>
     <div class="chips" id="chips"></div>
@@ -141,9 +150,14 @@ const ds = d => `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`;
 const addDays = n => { const d = new Date(today); d.setDate(d.getDate()+n); return d; };
 const parse = s => { const [y,m,d] = s.split('/').map(Number); return new Date(y, m-1, d); };
 const label = s => { const d = parse(s); return `${d.getDate()}(${WD[d.getDay()]})`; };
+// 同じ日・同じ時間帯に2台目以降があるときは「PM#2」のように保存する
+const baseSlot = s => String(s).split('#')[0];
+const slotNo = s => +(String(s).split('#')[1] || 1);
+const slotText = s => baseSlot(s) + (slotNo(s) > 1 ? `<small style="display:block;font-size:10px">${slotNo(s)}台目</small>` : '');
 const kn = x => Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : (Math.round(x*10)/10).toFixed(1);
 
 let all = [];          // シートの全オーダー
+let lineMsg = '';
 let loadedKeys = [];   // 入力画面で読み込んだ自店舗の行（日付|時間帯）
 
 function toast(msg, err){ const t=$('toast'); t.textContent=msg; t.classList.toggle('err',!!err); t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'), err?5000:2500); }
@@ -215,7 +229,7 @@ function updateSums(){
 function fillInput(){
   const mine = all.filter(r => r.store === store && r.date >= ds(today)).sort((a,b) => (a.date+a.slot).localeCompare(b.date+b.slot));
   loadedKeys = mine.map(r => r.date + '|' + r.slot);
-  const rows = mine.length ? mine.map(r => ({...r, orig: r.date+'|'+r.slot})) : [{date: ds(addDays(1)), slot:'PM'}];
+  const rows = mine.length ? mine.map(r => ({...r, slot: baseSlot(r.slot), orig: r.date+'|'+r.slot})) : [{date: ds(addDays(1)), slot:'PM'}];
   $('rows').innerHTML = rows.map(rowHtml).join('');
   $('memo').value = mine.length ? (mine[mine.length-1].memo || '') : '';
   updateSums();
@@ -243,17 +257,16 @@ $('store').addEventListener('change', () => {
 $('submit').addEventListener('click', async () => {
   if (!store) { toast('店舗を選んでください', true); $('store').focus(); return; }
   const rows = readRows();
-  const keys = rows.map(r => r.date + '|' + r.slot);
-  if (new Set(keys.filter((k,i) => P.some(p => rows[i][p.k]))).size !== keys.filter((k,i) => P.some(p => rows[i][p.k])).length) {
-    toast('同じ日付・同じ時間帯の行が2つあります。1行にまとめてください', true); return;
-  }
   const warn = [];
   rows.forEach(r => { const s = P.reduce((a,p)=>a+r[p.k],0); if (s && !TRUCK_OK.includes(s)) warn.push(`${label(r.date)} ${r.slot} が ${kn(s)}kL（16・20・24kLではありません）`); if (P.some(p => r[p.k] % 2)) warn.push(`${label(r.date)} ${r.slot} に2kL単位でない数字があります`); });
   if (warn.length && !confirm('確認してください：\n・' + warn.join('\n・') + '\n\nこのまま送信しますか？')) return;
   // 前に送って、今回なくなった（数字を空にした・日付や時間帯を変えた）行は削除として送る
   const nz = rows.filter(r => P.some(p => r[p.k]));
-  const nzKeys = new Set(nz.map(r => r.date + '|' + r.slot));
-  const send = nz.map(r => ({date:r.date, slot:r.slot, hi:r.hi, reg:r.reg, dsl:r.dsl, ker:r.ker}));
+  // 同じ日・同じ時間帯の行は「2台目」「3台目」として送る
+  const cnt = {};
+  nz.forEach(r => { const b = r.date + '|' + r.slot; cnt[b] = (cnt[b] || 0) + 1; r.key = cnt[b] > 1 ? r.slot + '#' + cnt[b] : r.slot; });
+  const nzKeys = new Set(nz.map(r => r.date + '|' + r.key));
+  const send = nz.map(r => ({date:r.date, slot:r.key, hi:r.hi, reg:r.reg, dsl:r.dsl, ker:r.ker}));
   loadedKeys.forEach(k => { if (!nzKeys.has(k)) { const [date, slot] = k.split('|'); send.push({date, slot, hi:0, reg:0, dsl:0, ker:0}); } });
   overlay(true, '送信中…'); $('submit').disabled = true;
   try {
@@ -262,13 +275,12 @@ $('submit').addEventListener('click', async () => {
     toast('✅ 送信しました');
     await load();
     showTab('list');
-    // 💬 LINEに「入力しました」＋一覧のリンクを入れて開く
+    // 💬 LINEで一言知らせる（自動では開かない。押したい人だけ）
     const dates = nz.map(r => r.date).sort();
     const total = nz.reduce((a,r) => a + P.reduce((b,p)=>b+r[p.k],0), 0);
     const range = dates.length ? (dates[0] === dates[dates.length-1] ? label(dates[0]) : `${label(dates[0])}〜${label(dates[dates.length-1])}`) : '';
-    const url = location.origin + location.pathname + '#list';
-    const msg = `【${store}】ローリーオーダーを入力しました\n` + (range ? `${range}分（${nz.length}便・${kn(total)}kL）\n` : 'オーダーを取り消しました\n') + `\n▶ 全店舗の一覧はこちら\n${url}`;
-    setTimeout(() => { location.href = 'line://msg/text/' + encodeURIComponent(msg); }, 600);
+    lineMsg = range ? `【${store}】オーダー入力しました（${range}分・${kn(total)}kL）` : `【${store}】オーダーを取り消しました`;
+    $('sent').classList.remove('hidden');
   } catch (err) {
     toast('送信できませんでした：' + err, true);
   } finally { overlay(false); $('submit').disabled = false; }
@@ -290,19 +302,21 @@ function renderList(){
     const sum = k => mine.reduce((a,r)=>a+r[k],0), tq = r => P.reduce((a,p)=>a+r[p.k],0);
     return `<div class="card"><div class="ct">${esc(s)}<small>${upd?'更新 '+esc(upd):''}</small></div>
       <table class="ot"><thead><tr><th>日付</th>${P.map(p=>`<th style="background:${p.c};color:${p.t}">${p.n}</th>`).join('')}<th style="color:var(--red)">数量</th><th>時間帯</th></tr></thead><tbody>
-      ${mine.map(r => `<tr><td>${label(r.date)}</td>${P.map(p=>`<td>${r[p.k]?kn(r[p.k]):''}</td>`).join('')}<td class="q">${kn(tq(r))}</td><td><span class="sl ${r.slot==='AM'?'am':'pm'}">${esc(r.slot)}</span></td></tr>`).join('')}
+      ${mine.map(r => `<tr><td>${label(r.date)}</td>${P.map(p=>`<td>${r[p.k]?kn(r[p.k]):''}</td>`).join('')}<td class="q">${kn(tq(r))}</td><td><span class="sl ${baseSlot(r.slot)==='AM'?'am':'pm'}">${slotText(esc(r.slot))}</span></td></tr>`).join('')}
       <tr class="sum"><td>計</td>${P.map(p=>`<td>${kn(sum(p.k))}</td>`).join('')}<td class="q">${kn(P.reduce((a,p)=>a+sum(p.k),0))}</td><td></td></tr></tbody></table>
       ${memo ? `<div class="memo">📝 ${esc(memo)}</div>` : ''}</div>`;
   }).join('');
 }
 $('showPast').addEventListener('change', renderList);
+$('lineBtn').addEventListener('click', () => { if (lineMsg) location.href = 'line://msg/text/' + encodeURIComponent(lineMsg); });
+$('sentClose').addEventListener('click', () => $('sent').classList.add('hidden'));
 $('copyTsv').addEventListener('click', async () => {
   const from = $('showPast').checked ? '' : ds(today);
   const rows = all.filter(r => !from || r.date >= from);
   const lines = [['店舗','日付','曜日','ハイオク','レギュラー','軽油','灯油','数量','時間帯'].join('\t')];
   STORES.forEach(s => rows.filter(r => r.store === s).sort((a,b) => (a.date+a.slot).localeCompare(b.date+b.slot)).forEach(r => {
     const d = parse(r.date);
-    lines.push([s, `${d.getMonth()+1}/${d.getDate()}`, WD[d.getDay()], r.hi||'', r.reg||'', r.dsl||'', r.ker||'', P.reduce((a,p)=>a+r[p.k],0), r.slot].join('\t'));
+    lines.push([s, `${d.getMonth()+1}/${d.getDate()}`, WD[d.getDay()], r.hi||'', r.reg||'', r.dsl||'', r.ker||'', P.reduce((a,p)=>a+r[p.k],0), baseSlot(r.slot) + (slotNo(r.slot) > 1 ? `（${slotNo(r.slot)}台目）` : '')].join('\t'));
   }));
   try { await navigator.clipboard.writeText(lines.join('\n')); toast('📄 コピーしました。Excelに貼り付けできます'); }
   catch(e) { $('copied').textContent = 'コピーできませんでした'; }
