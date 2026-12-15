@@ -325,7 +325,14 @@ async function load(){
   try {
     const res = await gas({ action: 'list', from });
     if (!res || !res.ok) throw (res && res.error) || '読み込みに失敗しました';
-    all = res.rows || [];
+    // 日付・更新時刻の形をそろえる（シート側で日付に変換されていても大丈夫なように）
+    all = (res.rows || []).map(r => {
+      let date = String(r.date);
+      if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date)) { const d = new Date(date.replace(/\s*\(.*\)\s*$/, '')); if (!isNaN(d)) date = ds(d); }
+      let upd = String(r.updated || '');
+      if (upd.length > 11) { const d = new Date(upd.replace(/\s*\(.*\)\s*$/, '')); if (!isNaN(d)) upd = `${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+      return { ...r, date, updated: upd };
+    }).filter(r => /^\d{4}\/\d{2}\/\d{2}$/.test(r.date));
     if (store) fillInput();
     renderList();
   } catch (err) {
