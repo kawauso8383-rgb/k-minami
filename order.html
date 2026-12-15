@@ -118,8 +118,9 @@ header h1{font-size:20px}
   <div class="scroll"><table class="ot" id="ot"></table></div>
   <p class="mut" style="margin:6px 0 0">数字や時間帯はタップして直せます。直すと、その後の日の分も合わせて計算し直します。</p>
   <button class="ghost" id="ovReset" hidden style="margin-top:8px;width:100%">↩︎ 自動計算に戻す</button>
-  <div class="acts">
-    <button class="line" id="line">💬 LINEで送る</button>
+  <button class="line" id="toForm" style="width:100%;margin-top:14px;background:var(--acc);box-shadow:none">📮 全店舗オーダーフォームに送る</button>
+  <div class="acts" style="margin-top:8px">
+    <button class="copy" id="line" style="color:#06c755;border-color:#06c755">💬 LINEで送る</button>
     <button class="copy" id="copy">コピー</button>
   </div>
   <span class="mut" id="copied"></span>
@@ -516,6 +517,40 @@ async function loadSheet(){
 }
 $('reload').addEventListener('click',loadSheet);
 $('line').addEventListener('click',()=>{location.href='line://msg/text/'+encodeURIComponent(lastText)});
+
+// ===== 全店舗オーダーフォーム（lorry.html）に送る =====
+const LORRY_URL="https://script.google.com/macros/s/AKfycbz1JqwrvXylNkA2GW6pVOrH16QYckITZkxf84e40kzJaUq9AdyvWQkZzJ0zFr1Q_pNlBA/exec";
+const MY_STORE="京都南SS";
+const lorry=async params=>{
+  const q=Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+  const r=await fetch(LORRY_URL+'?'+q+'&_t='+Date.now(),{credentials:'omit'});
+  if(!r.ok)throw '通信エラー';return r.json();
+};
+$('toForm').addEventListener('click',async()=>{
+  const out=(window._lastOut||[]).filter(o=>o.x.mode==='auto'&&o.truck);
+  if(!out.length){$('copied').textContent='送るオーダーがありません';return}
+  // 同じ日・同じ時間帯の2台目以降は「PM#2」として送る（フォーム側と同じ決まり）
+  const cnt={},rows=out.map(o=>{
+    const date=slash(dayDate(o.x.day)),b=date+'|'+o.x.n;cnt[b]=(cnt[b]||0)+1;
+    return {date,slot:cnt[b]>1?o.x.n+'#'+cnt[b]:o.x.n,hi:o.ord.hi,reg:o.ord.reg,dsl:o.ord.dsl,ker:o.ord.ker};
+  });
+  const first=rows[0].date,last=rows[rows.length-1].date;
+  if(!confirm(`${MY_STORE}のオーダー（${rows.length}便）を全店舗オーダーフォームに送ります。\n同じ期間に前に送った分は、この内容に置き換わります。`))return;
+  const btn=$('toForm');btn.disabled=true;btn.textContent='⌛️ 送信中…';
+  try{
+    // 同じ期間に前に送っていて、今回なくなった便は削除する
+    const now=await lorry({action:'list',from:first});
+    const keys=new Set(rows.map(r=>r.date+'|'+r.slot));
+    (now.rows||[]).forEach(x=>{
+      const d=String(x.date);
+      if(x.store===MY_STORE&&d>=first&&d<=last&&!keys.has(d+'|'+x.slot))rows.push({date:d,slot:x.slot,hi:0,reg:0,dsl:0,ker:0});
+    });
+    const res=await lorry({action:'save',data:JSON.stringify({store:MY_STORE,rows,memo:''})});
+    if(!res||!res.ok)throw (res&&res.error)||'保存に失敗しました';
+    $('copied').innerHTML='✅ フォームに送りました。<a href="lorry.html#list" style="color:var(--accd);font-weight:700">全店舗の一覧を見る</a>';
+  }catch(err){$('copied').textContent='送れませんでした：'+err}
+  finally{btn.disabled=false;btn.textContent='📮 全店舗オーダーフォームに送る'}
+});
 loadSheet();
 }
 </script>
