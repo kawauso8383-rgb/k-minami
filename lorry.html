@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>ローリーオーダー</title>
+<link rel="apple-touch-icon" href="https://kawauso8383-rgb.github.io/icon/icon.png.jpg?v=5">
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--acc:#10b981;--accd:#047857;--hi:#ffe600;--reg:#e06666;--dsl:#b6d7a8;--ker:#4a86e8;--red:#dc2626}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;max-width:520px;margin:0 auto;padding:14px 10px 60px}
+input,select,textarea,button{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:10px;font-weight:700;min-height:44px;padding:0 14px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hidden{display:none!important}
+.mut{color:var(--mut);font-size:13px}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.head h1{font-size:20px}
+.reload{background:#fff;color:var(--acc);border:1.5px solid var(--acc);border-radius:20px;min-height:36px;font-size:13px}
+.tabs{display:flex;background:#e5e7eb;padding:4px;border-radius:14px;margin-bottom:14px;gap:2px}
+.tabs button{flex:1;background:none;color:var(--mut);font-size:15px;min-height:42px}
+.tabs button.on{background:#fff;color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.card{background:var(--card);border-radius:16px;padding:14px 12px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.ct{font-size:17px;font-weight:700;border-bottom:2.5px solid var(--acc);padding-bottom:6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ct small{font-size:12px;color:var(--mut);font-weight:400}
+select.store{width:100%;min-height:48px;border:1.5px solid var(--acc);border-radius:12px;padding:0 12px;font-weight:700;font-size:18px;background:#ecfdf5;color:var(--accd)}
+
+/* 入力の表 */
+.grid{display:grid;grid-template-columns:4.3em repeat(4,minmax(0,1fr)) 2.4em 3.1em;gap:4px;align-items:center}
+.gh{font-size:11px;white-space:nowrap;letter-spacing:-.02em;font-weight:700;text-align:center;border-radius:6px;padding:4px 0}
+.gh.d{background:#fff}.gh.h{background:var(--hi);color:#7a5b00}.gh.r{background:var(--reg);color:#fff}.gh.k{background:var(--dsl);color:#1f4d12}.gh.t{background:var(--ker);color:#fff}.gh.q{color:var(--red)}
+.row{margin-top:6px}
+.row select.date{width:100%;min-height:44px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:var(--red);font-weight:700;font-size:15px;padding:0 2px;text-align:center;-webkit-appearance:none;appearance:none}
+.row input{width:100%;min-height:44px;border:1px solid #d1d5db;border-radius:8px;text-align:center;font-weight:700;font-size:17px;-webkit-appearance:none;appearance:none;-moz-appearance:textfield}
+.row .sum{text-align:center;font-weight:700;color:var(--red);font-size:16px}
+.row .sum.bad{background:#fee2e2;border-radius:6px}
+.slotbtn{min-height:44px;padding:0;font-size:14px;border-radius:8px}
+.slotbtn.am{background:#dbeafe;color:#1d4ed8}.slotbtn.pm{background:#fee2e2;color:#b91c1c}
+.addrow{width:100%;margin-top:10px;background:#fff;color:var(--acc);border:1.5px dashed var(--acc)}
+.totline{margin-top:10px;font-size:14px;font-weight:700;display:flex;flex-wrap:wrap;gap:4px 12px}
+textarea{width:100%;min-height:64px;border:1px solid #d1d5db;border-radius:10px;padding:8px 10px;resize:none}
+.submit{width:100%;background:#06c755;color:#fff;font-size:17px;min-height:54px;box-shadow:0 4px 6px -1px rgba(6,199,85,.3)}
+.submit:disabled{background:#9ca3af;box-shadow:none}
+.note{font-size:12px;color:var(--red);margin-top:6px;font-weight:600}
+
+/* 一覧 */
+.prog{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.prog b{font-size:22px;color:var(--accd)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:#ecfdf5;color:var(--accd)}
+.chip.no{background:#f3f4f6;color:#9ca3af}
+.gt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.gt div{border-radius:10px;padding:6px;text-align:center;font-size:12px;font-weight:700}
+.gt b{display:block;font-size:20px}
+table.ot{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+.ot th{font-size:12px;padding:5px 2px;border:1px solid var(--line);white-space:nowrap}
+.ot td{font-size:16px;font-weight:700;padding:6px 2px;border:1px solid var(--line)}
+.ot td:first-child{color:var(--red);white-space:nowrap}
+.ot td.q{color:var(--red)}
+.ot tr.sum td{background:#f9fafb;color:var(--ink)}
+.sl{display:inline-block;border-radius:6px;padding:0 8px;font-size:13px}
+.sl.am{background:#dbeafe;color:#1d4ed8}.sl.pm{background:#fee2e2;color:#b91c1c}
+.empty{color:#9ca3af;font-size:14px;padding:6px 0}
+.memo{margin-top:8px;font-size:13px;background:#fffbeb;border-radius:8px;padding:6px 10px;white-space:pre-wrap}
+.copy{width:100%;background:#fff;color:var(--ink);border:1px solid #d1d5db;margin-top:4px}
+.toggle{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);margin-top:8px}
+.toggle input{width:20px;height:20px;accent-color:var(--acc)}
+
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);color:#fff;font-weight:700;z-index:50;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.spin{width:34px;height:34px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;font-size:14px;z-index:60;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92%;text-align:center}
+#toast.show{opacity:1}#toast.err{background:var(--red)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>⛽️ ローリーオーダー</h1>
+  <button class="reload" id="reload">🔄 最新に更新</button>
+</div>
+<div class="tabs">
+  <button id="tab-in" class="on">✏️ 入力</button>
+  <button id="tab-list">📋 全店舗の一覧</button>
+</div>
+
+<!-- ✏️ 入力 -->
+<section id="sec-in">
+  <div class="card">
+    <div class="ct">店舗</div>
+    <select class="store" id="store"></select>
+    <p class="mut" style="margin-top:6px">この端末では次回から自動でこの店舗になります。</p>
+  </div>
+  <div class="card">
+    <div class="ct">オーダー（kL）<small>送った内容はあとから直せます</small></div>
+    <div class="grid">
+      <span class="gh d">日付</span><span class="gh h">ハイオク</span><span class="gh r">レギュラー</span><span class="gh k">軽油</span><span class="gh t">灯油</span><span class="gh q">数量</span><span class="gh d">時間</span>
+    </div>
+    <div id="rows"></div>
+    <button class="addrow" id="addrow">＋ 行を追加</button>
+    <div class="totline" id="totline"></div>
+    <p class="mut" style="margin-top:8px">行を消すときは、その行の数字を全部空にして送信してください。時間帯はタップでAM／PMが切り替わります。</p>
+  </div>
+  <div class="card">
+    <div class="ct">メモ（あれば）</div>
+    <textarea id="memo" placeholder="例：金曜は満タンに近いのでPMでお願いします"></textarea>
+  </div>
+  <button class="submit" id="submit">💾 送信する</button>
+</section>
+
+<!-- 📋 一覧 -->
+<section id="sec-list" class="hidden">
+  <div class="card">
+    <div class="prog"><span>入力済み</span><b id="done">-</b></div>
+    <div class="chips" id="chips"></div>
+    <div class="gt" id="gt"></div>
+    <label class="toggle"><input type="checkbox" id="showPast">昨日以前のオーダーも見る</label>
+  </div>
+  <div id="list"></div>
+  <button class="copy" id="copyTsv">📄 全店舗の表をコピー（Excelに貼り付けできます）</button>
+  <span class="mut" id="copied"></span>
+</section>
+
+<div class="overlay" id="overlay"><div class="spin"></div><div id="ovText">読み込み中…</div></div>
+<div id="toast"></div>
+
+<script>
+{
+// ★ Apps Script を「ウェブアプリ」としてデプロイしたURLをここに貼る
+const GAS_URL = "https://script.google.com/a/macros/ksd-cars.jp/s/AKfycbz30P1WPVa9nNStETfhQONH-NZv_2EFBeRXFA-SBR6JrWj1Dw9lIhuC0WgOIEh5NdBV2Q/exec";
+
+const STORES = ["京都南SS", "小倉SS", "高槻SS", "寝屋川SS", "茨木SS", "古賀SS", "高木SS"];
+const P = [{k:'hi',n:'ハイオク',c:'var(--hi)',t:'#7a5b00',ln:'ハイオク・'},{k:'reg',n:'レギュラー',c:'var(--reg)',t:'#fff',ln:'レギュラー'},{k:'dsl',n:'軽油',c:'var(--dsl)',t:'#1f4d12',ln:'軽油・・・'},{k:'ker',n:'灯油',c:'var(--ker)',t:'#fff',ln:'灯油・・・'}];
+const TRUCK_OK = [16,20,24,32,36,40,44,48];
+const WD = '日月火水木金土';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const today = new Date(); today.setHours(0,0,0,0);
+const ds = d => `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`;
+const addDays = n => { const d = new Date(today); d.setDate(d.getDate()+n); return d; };
+const parse = s => { const [y,m,d] = s.split('/').map(Number); return new Date(y, m-1, d); };
+const label = s => { const d = parse(s); return `${d.getDate()}(${WD[d.getDay()]})`; };
+const kn = x => Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : (Math.round(x*10)/10).toFixed(1);
+
+let all = [];          // シートの全オーダー
+let loadedKeys = [];   // 入力画面で読み込んだ自店舗の行（日付|時間帯）
+
+function toast(msg, err){ const t=$('toast'); t.textContent=msg; t.classList.toggle('err',!!err); t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'), err?5000:2500); }
+function overlay(on, text){ $('overlay').style.display = on ? 'flex' : 'none'; if(text) $('ovText').textContent = text; }
+
+// JSONP でApps Scriptを呼ぶ
+let seq = 0;
+function gas(params){
+  return new Promise((resolve, reject) => {
+    if (!/^https:\/\/script\.google\.com\//.test(GAS_URL)) { reject('GAS_URLがまだ設定されていません'); return; }
+    const cb = '__cb' + (++seq) + Date.now();
+    const sc = document.createElement('script');
+    const timer = setTimeout(() => { cleanup(); reject('通信がタイムアウトしました'); }, 20000);
+    function cleanup(){ clearTimeout(timer); delete window[cb]; sc.remove(); }
+    window[cb] = res => { cleanup(); resolve(res); };
+    sc.onerror = () => { cleanup(); reject('通信エラー'); };
+    const q = Object.entries(params).map(([k,v]) => k + '=' + encodeURIComponent(v)).join('&');
+    sc.src = GAS_URL + '?' + q + '&callback=' + cb + '&_t=' + Date.now();
+    document.body.appendChild(sc);
+  });
+}
+
+// ---------- 入力 ----------
+let store = '';
+try { store = localStorage.getItem('lorry-store') || ''; } catch(e) {}
+$('store').innerHTML = '<option value="">店舗を選んでください</option>' + STORES.map(s => `<option${s===store?' selected':''}>${s}</option>`).join('');
+
+function dateOptions(sel){
+  const set = new Set(); for (let i=0;i<14;i++) set.add(ds(addDays(i)));
+  if (sel) set.add(sel);
+  return [...set].sort().map(s => `<option value="${s}"${s===sel?' selected':''}>${label(s)}</option>`).join('');
+}
+function rowHtml(r){
+  return `<div class="grid row" data-orig="${r.orig||''}">
+    <select class="date" aria-label="日付">${dateOptions(r.date)}</select>
+    ${P.map(p => `<input inputmode="numeric" data-p="${p.k}" value="${r[p.k]?kn(r[p.k]):''}" aria-label="${p.n}">`).join('')}
+    <span class="sum">0</span>
+    <button type="button" class="slotbtn ${r.slot==='AM'?'am':'pm'}" aria-label="時間帯">${r.slot}</button>
+  </div>`;
+}
+function readRows(){
+  return [...$('rows').querySelectorAll('.row')].map(el => {
+    const r = { date: el.querySelector('.date').value, slot: el.querySelector('.slotbtn').textContent, orig: el.dataset.orig };
+    P.forEach(p => r[p.k] = parseFloat(el.querySelector(`[data-p="${p.k}"]`).value) || 0);
+    return r;
+  });
+}
+function updateSums(){
+  const rows = readRows(), tot = {hi:0,reg:0,dsl:0,ker:0};
+  $('rows').querySelectorAll('.row').forEach((el, i) => {
+    const r = rows[i], s = P.reduce((a,p)=>a+r[p.k],0);
+    P.forEach(p => tot[p.k] += r[p.k]);
+    const sp = el.querySelector('.sum'); sp.textContent = s ? kn(s) : '';
+    sp.classList.toggle('bad', s>0 && !TRUCK_OK.includes(s));
+  });
+  const all4 = P.reduce((a,p)=>a+tot[p.k],0);
+  $('totline').innerHTML = all4 ? `<span>計 ${kn(all4)}kL</span>` + P.filter(p=>tot[p.k]).map(p=>`<span style="color:${({hi:'#7a5b00',reg:'#c0392b',dsl:'#2f7d1f',ker:'#2563eb'})[p.k]}">${p.n} ${kn(tot[p.k])}</span>`).join('') : '';
+}
+function fillInput(){
+  const mine = all.filter(r => r.store === store && r.date >= ds(today)).sort((a,b) => (a.date+a.slot).localeCompare(b.date+b.slot));
+  loadedKeys = mine.map(r => r.date + '|' + r.slot);
+  const rows = mine.length ? mine.map(r => ({...r, orig: r.date+'|'+r.slot})) : [{date: ds(addDays(1)), slot:'PM'}];
+  $('rows').innerHTML = rows.map(rowHtml).join('');
+  $('memo').value = mine.length ? (mine[mine.length-1].memo || '') : '';
+  updateSums();
+}
+$('rows').addEventListener('input', updateSums);
+$('rows').addEventListener('change', updateSums);
+$('rows').addEventListener('click', e => {
+  const b = e.target.closest('.slotbtn'); if (!b) return;
+  const am = b.textContent === 'AM';
+  b.textContent = am ? 'PM' : 'AM'; b.classList.toggle('am', !am); b.classList.toggle('pm', am);
+});
+$('addrow').addEventListener('click', () => {
+  const rows = readRows(), last = rows[rows.length-1];
+  let next = ds(addDays(1));
+  if (last) { const d = parse(last.date); d.setDate(d.getDate()+1); next = ds(d); }
+  $('rows').insertAdjacentHTML('beforeend', rowHtml({date: next, slot: last ? last.slot : 'PM'}));
+  updateSums();
+});
+$('store').addEventListener('change', () => {
+  store = $('store').value;
+  try { localStorage.setItem('lorry-store', store); } catch(e) {}
+  fillInput();
+});
+
+$('submit').addEventListener('click', async () => {
+  if (!store) { toast('店舗を選んでください', true); $('store').focus(); return; }
+  const rows = readRows();
+  const keys = rows.map(r => r.date + '|' + r.slot);
+  if (new Set(keys.filter((k,i) => P.some(p => rows[i][p.k]))).size !== keys.filter((k,i) => P.some(p => rows[i][p.k])).length) {
+    toast('同じ日付・同じ時間帯の行が2つあります。1行にまとめてください', true); return;
+  }
+  const warn = [];
+  rows.forEach(r => { const s = P.reduce((a,p)=>a+r[p.k],0); if (s && !TRUCK_OK.includes(s)) warn.push(`${label(r.date)} ${r.slot} が ${kn(s)}kL（16・20・24kLではありません）`); if (P.some(p => r[p.k] % 2)) warn.push(`${label(r.date)} ${r.slot} に2kL単位でない数字があります`); });
+  if (warn.length && !confirm('確認してください：\n・' + warn.join('\n・') + '\n\nこのまま送信しますか？')) return;
+  // 前に送って、今回なくなった（数字を空にした・日付や時間帯を変えた）行は削除として送る
+  const nz = rows.filter(r => P.some(p => r[p.k]));
+  const nzKeys = new Set(nz.map(r => r.date + '|' + r.slot));
+  const send = nz.map(r => ({date:r.date, slot:r.slot, hi:r.hi, reg:r.reg, dsl:r.dsl, ker:r.ker}));
+  loadedKeys.forEach(k => { if (!nzKeys.has(k)) { const [date, slot] = k.split('|'); send.push({date, slot, hi:0, reg:0, dsl:0, ker:0}); } });
+  overlay(true, '送信中…'); $('submit').disabled = true;
+  try {
+    const res = await gas({ action: 'save', data: JSON.stringify({ store, rows: send, memo: $('memo').value.trim() }) });
+    if (!res || !res.ok) throw (res && res.error) || '保存に失敗しました';
+    toast('✅ 送信しました');
+    await load();
+    showTab('list');
+    // 💬 LINEに「入力しました」＋一覧のリンクを入れて開く
+    const dates = nz.map(r => r.date).sort();
+    const total = nz.reduce((a,r) => a + P.reduce((b,p)=>b+r[p.k],0), 0);
+    const range = dates.length ? (dates[0] === dates[dates.length-1] ? label(dates[0]) : `${label(dates[0])}〜${label(dates[dates.length-1])}`) : '';
+    const url = location.origin + location.pathname + '#list';
+    const msg = `【${store}】ローリーオーダーを入力しました\n` + (range ? `${range}分（${nz.length}便・${kn(total)}kL）\n` : 'オーダーを取り消しました\n') + `\n▶ 全店舗の一覧はこちら\n${url}`;
+    setTimeout(() => { location.href = 'line://msg/text/' + encodeURIComponent(msg); }, 600);
+  } catch (err) {
+    toast('送信できませんでした：' + err, true);
+  } finally { overlay(false); $('submit').disabled = false; }
+});
+
+// ---------- 一覧 ----------
+function renderList(){
+  const from = $('showPast').checked ? '' : ds(today);
+  const rows = all.filter(r => !from || r.date >= from);
+  const has = s => rows.some(r => r.store === s);
+  $('done').textContent = `${STORES.filter(has).length} / ${STORES.length} 店舗`;
+  $('chips').innerHTML = STORES.map(s => `<span class="chip${has(s)?'':' no'}">${has(s)?'✓ ':''}${esc(s)}</span>`).join('');
+  $('gt').innerHTML = P.map(p => `<div style="background:${p.c};color:${p.t}">${p.n}<b>${kn(rows.reduce((a,r)=>a+r[p.k],0))}</b></div>`).join('');
+  $('list').innerHTML = STORES.map(s => {
+    const mine = rows.filter(r => r.store === s).sort((a,b) => (a.date+a.slot).localeCompare(b.date+b.slot));
+    const upd = mine.map(r => r.updated).sort().pop();
+    const memo = mine.length ? mine[mine.length-1].memo : '';
+    if (!mine.length) return `<div class="card"><div class="ct">${esc(s)}</div><p class="empty">まだ入力されていません</p></div>`;
+    const sum = k => mine.reduce((a,r)=>a+r[k],0), tq = r => P.reduce((a,p)=>a+r[p.k],0);
+    return `<div class="card"><div class="ct">${esc(s)}<small>${upd?'更新 '+esc(upd):''}</small></div>
+      <table class="ot"><thead><tr><th>日付</th>${P.map(p=>`<th style="background:${p.c};color:${p.t}">${p.n}</th>`).join('')}<th style="color:var(--red)">数量</th><th>時間帯</th></tr></thead><tbody>
+      ${mine.map(r => `<tr><td>${label(r.date)}</td>${P.map(p=>`<td>${r[p.k]?kn(r[p.k]):''}</td>`).join('')}<td class="q">${kn(tq(r))}</td><td><span class="sl ${r.slot==='AM'?'am':'pm'}">${esc(r.slot)}</span></td></tr>`).join('')}
+      <tr class="sum"><td>計</td>${P.map(p=>`<td>${kn(sum(p.k))}</td>`).join('')}<td class="q">${kn(P.reduce((a,p)=>a+sum(p.k),0))}</td><td></td></tr></tbody></table>
+      ${memo ? `<div class="memo">📝 ${esc(memo)}</div>` : ''}</div>`;
+  }).join('');
+}
+$('showPast').addEventListener('change', renderList);
+$('copyTsv').addEventListener('click', async () => {
+  const from = $('showPast').checked ? '' : ds(today);
+  const rows = all.filter(r => !from || r.date >= from);
+  const lines = [['店舗','日付','曜日','ハイオク','レギュラー','軽油','灯油','数量','時間帯'].join('\t')];
+  STORES.forEach(s => rows.filter(r => r.store === s).sort((a,b) => (a.date+a.slot).localeCompare(b.date+b.slot)).forEach(r => {
+    const d = parse(r.date);
+    lines.push([s, `${d.getMonth()+1}/${d.getDate()}`, WD[d.getDay()], r.hi||'', r.reg||'', r.dsl||'', r.ker||'', P.reduce((a,p)=>a+r[p.k],0), r.slot].join('\t'));
+  }));
+  try { await navigator.clipboard.writeText(lines.join('\n')); toast('📄 コピーしました。Excelに貼り付けできます'); }
+  catch(e) { $('copied').textContent = 'コピーできませんでした'; }
+});
+
+// ---------- 共通 ----------
+function showTab(t){
+  $('tab-in').classList.toggle('on', t==='in'); $('tab-list').classList.toggle('on', t==='list');
+  $('sec-in').classList.toggle('hidden', t!=='in'); $('sec-list').classList.toggle('hidden', t!=='list');
+  if (t==='list') renderList();
+  history.replaceState(null, '', t==='list' ? '#list' : location.pathname + location.search);
+  window.scrollTo(0,0);
+}
+$('tab-in').addEventListener('click', () => showTab('in'));
+$('tab-list').addEventListener('click', () => showTab('list'));
+
+async function load(){
+  const from = ds(addDays(-7));
+  $('reload').textContent = '⌛️ 読込中…';
+  try {
+    const res = await gas({ action: 'list', from });
+    if (!res || !res.ok) throw (res && res.error) || '読み込みに失敗しました';
+    all = res.rows || [];
+    if (store) fillInput();
+    renderList();
+  } catch (err) {
+    toast('読み込めませんでした：' + err, true);
+    if (store && !$('rows').children.length) fillInput();
+  } finally { $('reload').textContent = '🔄 最新に更新'; }
+}
+$('reload').addEventListener('click', load);
+
+if (!store) $('rows').innerHTML = rowHtml({date: ds(addDays(1)), slot:'PM'}), updateSums();
+showTab(location.hash === '#list' ? 'list' : 'in');
+load();
+}
+</script>
+</body>
+</html>
